@@ -26,6 +26,52 @@ async function withRoute(t, route, fn) {
   }
   await fn(request)
 }
+
+test('B2B payment HTTP: requires organiser reference, records admin and does not activate twice', async t => {
+  const transaction={LOCK:{UPDATE:'UPDATE'}}, writes=[]
+  const reg={id:'reg',eventId:'event',userId:'user',status:'confirmed',paymentStatus:'unpaid',update:async function(values){writes.push(values);Object.assign(this,values)}}
+  const route=load('./events',{'../models/index':{sequelize:{transaction:fn=>fn(transaction)},Event:{findByPk:async()=>({id:'event',organizerName:'Promoteur',status:'upcoming'})},EventRegistration:{findByPk:async()=>reg},User:{findByPk:async()=>null}},'../utils/mailer':{}})
+  await withRoute(t,route,async request=>{
+    assert.equal((await request('/registrations/reg/confirm-payment',{method:'PATCH',role:'user',body:{paymentReference:'x'}})).status,403)
+    assert.equal((await request('/registrations/reg/confirm-payment',{method:'PATCH',role:'admin',body:{}})).status,400)
+    assert.equal(writes.length,0)
+    assert.equal((await request('/registrations/reg/confirm-payment',{method:'PATCH',role:'admin',body:{paymentReference:'ORG-123'}})).status,200)
+    assert.equal(writes[0].paymentConfirmedBy,'user');assert.equal(writes[0].paymentReference,'ORG-123')
+    assert.equal((await request('/registrations/reg/confirm-payment',{method:'PATCH',role:'admin',body:{}})).status,200)
+    assert.equal(writes.length,1)
+  })
+})
+
+test('ticket HTTP: bearer links show live unpaid status without personal data and protect entry control', async t => {
+  const token='a'.repeat(64)
+  const reg={id:'reg',eventId:'event',email:'private@example.com',name:'Private name',userId:'owner',status:'confirmed',paymentStatus:'unpaid',guests:1,unitPrice:1000}
+  const route=load('./tickets',{'../models':{EventRegistration:{findOne:async()=>reg},Event:{findByPk:async()=>({titleF:'Convention',price:2000,status:'upcoming'})}}})
+  await withRoute(t,route,async request=>{
+    assert.equal((await request('/bad-token')).status,404)
+    const response=await request('/'+token)
+    assert.equal(response.status,200);assert.equal(response.data.ticket.state,'unpaid');assert.equal(response.data.ticket.amount,1000)
+    assert.equal(response.data.ticket.email,undefined);assert.equal(response.data.ticket.name,undefined)
+    assert.equal((await request('/reg/check-in',{method:'POST',body:{}})).status,401)
+    assert.equal((await request('/reg/check-in',{method:'POST',role:'user',body:{}})).status,403)
+    reg.paymentStatus='paid';reg.ticketIssuedAt=new Date()
+    assert.equal((await request('/'+token)).data.ticket.state,'valid')
+    reg.status='cancelled';assert.equal((await request('/'+token)).data.ticket.state,'cancelled')
+  })
+})
+
+test('soundtracks HTTP: admin-only controls validate tracks and automatically lock manual corrections', async t => {
+  const transaction={LOCK:{UPDATE:'UPDATE'}}, writes=[]
+  const anime={id:'anime',titleF:'Example',update:async function(v){writes.push(v);Object.assign(this,v)}}
+  const route=load('./soundtracks',{'../models':{sequelize:{transaction:fn=>fn(transaction)},Anime:{findByPk:async()=>anime}},'../services/communitySync':{syncCommunity:async()=>({}),getSyncState:()=>({running:false})}})
+  await withRoute(t,route,async request=>{
+    assert.equal((await request('/')).status,401)
+    assert.equal((await request('/',{role:'user'})).status,403)
+    assert.equal((await request('/anime',{method:'PATCH',role:'admin',body:{themes:[{kind:'OP',title:'Track',url:'https://evil.test'}]}})).status,400)
+    assert.equal(writes.length,0)
+    assert.equal((await request('/anime',{method:'PATCH',role:'admin',body:{themes:[{kind:'ED',title:'Ending',url:'https://youtu.be/abcdefghijk'}]}})).status,200)
+    assert.equal(writes[0].themesLocked,true);assert.equal(writes[0].themes[0].videoId,'abcdefghijk')
+  })
+})
 function blogFixture() {
   const queries = [], writes = []
   const post = { id: 'post', title: 'Journal', content: '', isPublished: false, category: 'blog', publishedAt: null, updatedAt: new Date(), toJSON() { return { ...this, toJSON: undefined, update: undefined, increment: undefined } }, update: async function(p) { writes.push(p); Object.assign(this, p) }, increment: async () => {} }

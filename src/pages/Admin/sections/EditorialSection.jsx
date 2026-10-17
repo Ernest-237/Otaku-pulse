@@ -392,6 +392,13 @@ function PublicationEditor({ item, events, saving, onSave, onClose }) {
               {textarea('descE', 'Description en anglais')}
             </details>
             {check('featured', 'Mettre en avant')}
+            <fieldset>
+              <legend>Billetterie partenaire · B2B</legend>
+              {input('organizerName', 'Entreprise / promoteur', 'text', { maxLength: 200 })}
+              {input('organizerContact', 'Contact public de l’organisateur', 'text', { maxLength: 200 })}
+              {textarea('paymentInstructions', 'Instructions de paiement à l’organisateur')}
+              <p>Les places réservées décomptent le quota. Le billet payant reste inactif jusqu’à ta confirmation du paiement reçu par l’organisateur.</p>
+            </fieldset>
           </>
         ) : (
           <>
@@ -490,6 +497,14 @@ function Registrations({ event, toast, onClose, onChange }) {
     [event.id]
   )
   const [busy, setBusy] = useState(null)
+  const [payment, setPayment] = useState(null)
+  const [reference, setReference] = useState('')
+  const [filter, setFilter] = useState('')
+  const [search, setSearch] = useState('')
+  const [shareLink, setShareLink] = useState('')
+  const [attendee, setAttendee] = useState({name:'',email:'',phone:'',guests:1})
+  const entries = data?.registrations || []
+  const filtered = entries.filter(r => `${r.name} ${r.email} ${r.ticketCode}`.toLowerCase().includes(search.toLowerCase()) && (!filter || (filter === 'unpaid' ? r.status === 'confirmed' && r.paymentStatus !== 'paid' : filter === 'paid' ? r.status === 'confirmed' && r.paymentStatus === 'paid' : r.status === filter)))
   async function action(reg, cancel) {
     if (
       busy ||
@@ -505,7 +520,8 @@ function Registrations({ event, toast, onClose, onChange }) {
         ? await eventsApi.cancel(reg.id)
         : ['waitlist', 'pending'].includes(reg.status)
           ? await eventsApi.confirmRegistration(reg.id)
-          : await eventsApi.confirmPayment(reg.id)
+          : await eventsApi.confirmPayment(reg.id, reference)
+      setPayment(null)
       refresh()
       onChange()
       toast.success(cancel ? 'Inscription annulée' : 'Inscription mise à jour')
@@ -522,6 +538,23 @@ function Registrations({ event, toast, onClose, onChange }) {
       title={`Inscriptions · ${event.titleF}`}
       onClose={onClose}
     >
+      <p className="editorial-notice">{event.organizerName || 'Otaku Pulse'} · Quota : {event.capacity} places · {entries.filter(r => r.status === 'confirmed').reduce((n,r) => n + r.guests, 0)} réservées · {entries.filter(r => r.status === 'confirmed' && r.paymentStatus === 'paid').reduce((n,r) => n + r.guests, 0)} payées · {entries.filter(r => r.checkedInAt).reduce((n,r) => n + r.guests, 0)} entrées</p>
+      <p>Montants confirmés auprès de l’organisateur : <strong>{amount(entries.filter(r=>r.status==='confirmed'&&r.paymentStatus==='paid').reduce((n,r)=>n+(r.unitPrice ?? event.price)*r.guests,0))}</strong> · En attente : {amount(entries.filter(r=>r.status==='confirmed'&&r.paymentStatus!=='paid').reduce((n,r)=>n+(r.unitPrice ?? event.price)*r.guests,0))}</p>
+      <details className="adm-card"><summary>Créer un billet pour un participant sans compte</summary><form className="editorial-form" onSubmit={async e => {
+        e.preventDefault(); if (busy) return; setBusy('new')
+        try { const result=await eventsApi.issueTicket(event.id,attendee); if(result.registrationId) { const link=await eventsApi.ticketLink(result.registrationId); setShareLink(new URL(link.path,window.location.origin).href) } toast.success(result.message); setAttendee({name:'',email:'',phone:'',guests:1}); refresh(); onChange() } catch(err) { toast.error(err.message) } finally { setBusy(null) }
+      }}><div className="editorial-grid">{[['name','Nom','text'],['email','Email','email'],['phone','Téléphone','tel'],['guests','Places','number']].map(([key,label,type])=><Field label={label} key={key}><input type={type} required={key!=='phone'} maxLength={key==='name'?100:key==='email'?255:20} min={key==='guests'?1:undefined} max={key==='guests'?10:undefined} value={attendee[key]} onChange={e=>setAttendee(a=>({...a,[key]:key==='guests'?Number(e.target.value):e.target.value}))} /></Field>)}</div><Button type="submit" disabled={!!busy}>Réserver et préparer le lien</Button></form></details>
+      <div className="editorial-toolbar">
+        <Field label="Nom, email ou code"><input value={search} onChange={e => setSearch(e.target.value)} /></Field>
+        <Field label="Filtrer"><select value={filter} onChange={e => setFilter(e.target.value)}><option value="">Tous les billets</option><option value="unpaid">Paiement attendu</option><option value="paid">Payés</option><option value="waitlist">Liste d’attente</option><option value="cancelled">Annulés</option></select></Field>
+      </div>
+      {shareLink && <Field label="Lien privé du billet · à transmettre au participant"><input readOnly value={shareLink} onFocus={e => e.target.select()} /></Field>}
+      {payment && <form className="editorial-form adm-card" onSubmit={e => { e.preventDefault(); action(payment, false) }}>
+        <h3>Activer le billet de {payment.name}</h3>
+        <p>Confirme uniquement après vérification du paiement auprès de {event.organizerName || 'l’organisateur'}. Montant réservé : {amount((payment.unitPrice ?? event.price) * payment.guests)}.</p>
+        <Field label="Référence / justificatif communiqué par l’organisateur"><input value={reference} onChange={e => setReference(e.target.value)} required maxLength={200} /></Field>
+        <div className="editorial-actions"><Button type="submit" disabled={!!busy}>Confirmer et activer le billet</Button><Button onClick={() => setPayment(null)} disabled={!!busy}>Fermer</Button></div>
+      </form>}
       {loading ? (
         <p>Chargement…</p>
       ) : error ? (
@@ -530,8 +563,8 @@ function Registrations({ event, toast, onClose, onChange }) {
         </p>
       ) : (
         <div className="editorial-list">
-          {data?.registrations?.length ? (
-            data.registrations.map((r) => (
+          {filtered.length ? (
+            filtered.map((r) => (
               <article key={r.id} className="editorial-row">
                 <div>
                   <h3>{r.name || r.user?.pseudo}</h3>
@@ -548,6 +581,8 @@ function Registrations({ event, toast, onClose, onChange }) {
                     · {r.paymentStatus === 'paid' ? 'Payé' : 'À régler'}
                   </p>
                   <small>{r.ticketCode}</small>
+                  {r.paymentReference && <p>Paiement : {r.paymentReference} · {r.paidAt && new Date(r.paidAt).toLocaleString('fr-FR')}</p>}
+                  {r.checkedInAt && <p>Entrée contrôlée : {new Date(r.checkedInAt).toLocaleString('fr-FR')}</p>}
                 </div>
                 <div className="editorial-actions">
                   {['waitlist', 'pending'].includes(r.status) && (
@@ -556,10 +591,19 @@ function Registrations({ event, toast, onClose, onChange }) {
                     </Button>
                   )}
                   {r.status === 'confirmed' && r.paymentStatus !== 'paid' && (
-                    <Button disabled={!!busy} onClick={() => action(r, false)}>
-                      Confirmer le paiement
+                    <Button disabled={!!busy} onClick={() => { setPayment(r); setReference('') }}>
+                      Valider le paiement organisateur
                     </Button>
                   )}
+                  {r.status !== 'cancelled' && <Button disabled={!!busy} onClick={async () => {
+                    setBusy(r.id)
+                    try { const result = await eventsApi.ticketLink(r.id); const url = new URL(result.path, window.location.origin).href; setShareLink(url); try { await navigator.clipboard.writeText(url); toast.success('Lien du billet copié') } catch { toast.success('Lien prêt à copier ci-dessus') } } catch(err) { toast.error(err.message) } finally { setBusy(null) }
+                  }}>Copier le lien du billet</Button>}
+                  {r.status === 'confirmed' && r.paymentStatus === 'paid' && !r.checkedInAt && <Button disabled={!!busy} onClick={async () => {
+                    if (!confirm(`Enregistrer l’entrée de ${r.guests} personne(s) pour ${r.name} ?`)) return
+                    setBusy(r.id)
+                    try { const result = await eventsApi.checkIn(r.id); toast.success(result.message); refresh() } catch(err) { toast.error(err.message) } finally { setBusy(null) }
+                  }}>Contrôler l’entrée</Button>}
                   {r.status !== 'cancelled' && (
                     <Button
                       variant="danger"

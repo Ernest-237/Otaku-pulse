@@ -139,8 +139,18 @@ export const eventsApi = {
   cancel:   (registrationId) => request('DELETE', `/api/events/registrations/${registrationId}`),
   // ── Admin : gestion des inscrits & paiement ──
   getRegistrations: (eventId)        => request('GET', `/api/events/${eventId}/registrations`),
-    confirmPayment:   (registrationId) => request('PATCH', `/api/events/registrations/${registrationId}/confirm-payment`),
+  issueTicket: (eventId, data) => request('POST', `/api/events/${eventId}/registrations`, data),
+    confirmPayment:   (registrationId, paymentReference) => request('PATCH', `/api/events/registrations/${registrationId}/confirm-payment`, { paymentReference }),
     confirmRegistration: (id) => request('PATCH', `/api/events/registrations/${id}/confirm`),
+  ticketLink: (id) => request('POST', `/api/tickets/${id}/link`),
+  getTicket: (token) => request('GET', `/api/tickets/${encodeURIComponent(token)}`, null, false),
+  checkIn: (id) => request('POST', `/api/tickets/${id}/check-in`),
+}
+
+export const soundtracksApi = {
+  getAdmin: (p = {}) => request('GET', `/api/soundtracks?${queryString(p)}`),
+  sync: () => request('POST', '/api/soundtracks/sync'),
+  update: (id, data) => request('PATCH', `/api/soundtracks/${id}`, data),
 }
 
 // ── USERS ─────────────────────────────────────────────

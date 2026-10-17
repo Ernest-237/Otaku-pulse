@@ -392,7 +392,7 @@ export function createCastleEngine(host, initial = {}) {
     const veil = new THREE.MeshBasicMaterial({ color: destination === 'heart' ? '#c05b56' : '#efb773', transparent: true, opacity: .09, side: THREE.DoubleSide, depthWrite: false })
     disposableMaterials.push(veil)
     mesh(arch, 'box', veil, [0, 2.3, 0], [2.7, 4.3, .025])
-    makeSign(arch, ROOM_DATA[destination].name, 0, 3.65, .45, 3.3, .62)
+    makeSign(arch, (ROOM_DATA[destination]?.name || (destination === 'echo:gate' ? 'Porte scellée' : 'Passage miroir')), 0, 3.65, .45, 3.3, .62)
     makeSign(arch, 'Entrer · E', 0, 1.3, .45, 1.6, .35)
     lantern(arch, -2, 3.3, .1, .6)
     lantern(arch, 2, 3.3, .1, .6)
@@ -488,6 +488,15 @@ export function createCastleEngine(host, initial = {}) {
     for (const x of [-6, 0, 6]) mesh(group, 'box', 'red', [x, 7.12, -1], [.22, .3, 22])
     portal(group, id, room.next[0], -7.1, -7.1)
     portal(group, id, room.next[1], 7.1, -7.1)
+    portal(group, id, 'echo:left', -7.1, 6)
+    portal(group, id, 'echo:right', 7.1, 6)
+    portal(group, id, 'echo:gate', 0, -9)
+    for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+      mesh(group, 'box', 'paper', [side * 10.8, 2.8, -6 + i * 3.4], [.07, 3.1, 2.3])
+      mesh(group, 'box', 'dark', [side * 10.65, 2.8, -6 + i * 3.4], [.12, 3.5, .12])
+      mesh(group, 'box', 'dark', [side * 4, .35, -5 + i * 2.4], [.8, .7, .8])
+      lantern(group, side * 4, 1.1, -5 + i * 2.4, .42, i % 2 === 0)
+    }
     interactiveObject(group, id, room.item)
     if (id === 'lanterns') {
       for (let i = 0; i < 13; i++) {
@@ -571,7 +580,7 @@ export function createCastleEngine(host, initial = {}) {
   function resetView() {
     const room = validRoom()
     camera.position.set(room.position[0], room.position[1] + 2.35, room.position[2] + 7.8)
-    yaw = 0
+    yaw = state.echoNode ? (state.echoNode % 4) * Math.PI / 2 : 0
     pitch = -.045
     camera.rotation.set(pitch, yaw, 0, 'YXZ')
     clearMotion()
@@ -765,7 +774,10 @@ export function createCastleEngine(host, initial = {}) {
       if (!(state.roomId in ROOM_DATA)) state.roomId = 'threshold'
       desiredArchitectureAngle = Math.sin(Number(state.shift || 0) * 1.8) * .12
       if (state.paused || !state.active) clearMotion()
-      if (previous.roomId !== state.roomId || (!previous.active && state.active)) resetView()
+      if (previous.echoNode !== state.echoNode || previous.roomId !== state.roomId || (!previous.active && state.active)) resetView()
+      scene.fog.color.set(['#241014', '#17252c', '#282035', '#142c29'][(state.echoNode || 0) % 4])
+      scene.background.copy(scene.fog.color)
+      materials.lantern.emissive.set(['#ff7130', '#58b7c9', '#a27cdb', '#71cba0'][(state.echoNode || 0) % 4])
       materials.lantern.emissiveIntensity = state.lanternsOn ? 1.4 : .18
       materials.paper.emissiveIntensity = state.lanternsOn ? .7 : .35
       materials.lantern.color.set(state.lanternsOn ? '#ffc286' : '#8e604b')

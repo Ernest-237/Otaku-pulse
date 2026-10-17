@@ -1,7 +1,10 @@
 const { Op } = require('sequelize')
 const { Anime, QuizQuestion } = require('../models')
 const { buildQuestions, normalizeThemes } = require('./communityContent')
+const { fetchAnimeThemes } = require('./soundtrackProvider')
 let running = false
+let lastRun = null
+const getSyncState = () => ({ running, lastRun })
 
 async function syncCommunity() {
   if (running) return { skipped: true }
@@ -31,6 +34,7 @@ async function syncCommunity() {
           isActive: true,
           source: 'auto',
           isLocked: false,
+          themesLocked: false,
           malId: { [Op.ne]: null },
           [Op.and]: [
             {
@@ -61,7 +65,7 @@ async function syncCommunity() {
       for (const anime of pending) {
         await Anime.update(
           { themesAttemptedAt: new Date() },
-          { where: { id: anime.id, source: 'auto', isLocked: false } }
+          { where: { id: anime.id, source: 'auto', isLocked: false, themesLocked: false } }
         )
         try {
           const res = await fetch(
@@ -70,14 +74,23 @@ async function syncCommunity() {
           )
           if (!res.ok) throw new Error(`Jikan ${res.status}`)
           const body = await res.json()
-          const themes = normalizeThemes(body.data, anime)
+          let themes = normalizeThemes(body.data, anime)
+          let warning = null
+          if (process.env.ANIMETHEMES_ENABLED !== 'false') {
+            try {
+              const enriched = await fetchAnimeThemes(anime)
+              if (enriched.length) themes = [...enriched, ...themes.filter(t => !enriched.some(e => e.kind === t.kind && e.sequence === t.sequence))]
+            } catch (error) { warning = error.message; result.errors.push(`${anime.id}: ${error.message}`) }
+          }
+          if (warning && anime.themes?.length) themes = anime.themes
           // Conditional write also protects an admin lock taken during the request.
           await Anime.update(
-            { themes, themesSyncedAt: new Date() },
-            { where: { id: anime.id, source: 'auto', isLocked: false } }
+            { themes, themesSyncedAt: warning ? anime.themesSyncedAt || null : new Date(), themesError: warning?.slice(0,500) || null },
+            { where: { id: anime.id, source: 'auto', isLocked: false, themesLocked: false } }
           )
           result.themes++
         } catch (error) {
+          await Anime.update({ themesError: error.message.slice(0,500) }, { where: { id: anime.id, source:'auto', isLocked:false, themesLocked:false } })
           result.errors.push(`${anime.id}: ${error.message}`)
           // Preserve the last good catalogue; retry at the next scheduled run.
           if (/429/.test(error.message)) break
@@ -87,8 +100,9 @@ async function syncCommunity() {
     }
     return result
   } finally {
+    lastRun = { ...result, finishedAt: new Date().toISOString() }
     running = false
   }
 }
 
-module.exports = { syncCommunity }
+module.exports = { syncCommunity, getSyncState }

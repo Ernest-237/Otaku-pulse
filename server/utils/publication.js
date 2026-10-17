@@ -93,9 +93,19 @@ function eventPayload(body, existing = {}) {
       'status',
       'featured',
       'tags',
+      'organizerName',
+      'organizerContact',
+      'paymentInstructions',
     ])
   )
   const value = { ...existing, ...out }
+  for (const [key, max] of [['organizerName', 200], ['organizerContact', 200], ['paymentInstructions', 4000]]) {
+    if (out[key] !== undefined && (typeof out[key] !== 'string' || out[key].length > max))
+      throw bad(`Champ ${key} invalide (${max} caractères maximum).`)
+    if (typeof out[key] === 'string') out[key] = out[key].trim()
+  }
+  if (value.organizerName?.trim() && value.status !== 'draft' && !value.isFree && Number(value.price) > 0 && !value.paymentInstructions?.trim())
+    throw bad('Précise comment payer directement l’organisateur avant de publier cet événement.')
   if (!value.titleF?.trim() || value.titleF.length > 200)
     throw bad('Titre requis (200 caractères maximum).')
   if (

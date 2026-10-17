@@ -46,6 +46,7 @@ app.use('/api/users',      require('./routes/users'))
 app.use('/api/products',   require('./routes/products'))
 app.use('/api/orders',     require('./routes/orders'))
 app.use('/api/events',     require('./routes/events'))
+app.use('/api/tickets',    require('./routes/tickets'))
 app.use('/api/contact',    require('./routes/contact'))
 app.use('/api/newsletter', require('./routes/newsletter'))
 app.use('/api/admin',      require('./routes/admin'))
@@ -71,6 +72,7 @@ app.use('/api/follows',        require('./routes/follows'))
 // ── Routes Fandom ────────────────────────────
 app.use('/api/fandom', require('./routes/fandom'))
 app.use('/api/anime',  require('./routes/anime'))
+app.use('/api/soundtracks', require('./routes/soundtracks'))
 
 // Health
 app.get('/api/health', (req, res) => {

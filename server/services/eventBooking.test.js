@@ -28,4 +28,15 @@ test('paid event tickets wait for payment confirmation', async () => {
   const f = fixture({ price: 1000, isFree: false })
   await registerEvent(f.models, { id: 'user' }, { guests: 1 })
   assert.equal(f.registrations[0].paymentStatus, 'unpaid'); assert.equal(f.registrations[0].ticketIssuedAt, null)
+  assert.match(f.registrations[0].ticketToken, /^[a-f0-9]{64}$/)
+  assert.equal(f.registrations[0].unitPrice,1000)
+})
+
+test('assisted reservations for different guests without accounts consume the same event quota', async () => {
+  const f=fixture({registered:0,capacity:2,isFree:false,price:1000})
+  for (const email of ['a@example.com','b@example.com','c@example.com']) await registerEvent(f.models,{firstName:'Guest',email},{guests:1})
+  assert.equal(f.registrations.length,3)
+  assert.deepEqual(f.registrations.map(r=>r.status),['confirmed','confirmed','waitlist'])
+  assert.equal(f.event.registered,2)
+  assert.ok(f.registrations.every(r=>r.userId===null))
 })

@@ -1,4 +1,4 @@
-const { randomUUID } = require('node:crypto')
+const { randomUUID, randomBytes } = require('node:crypto')
 const { bad } = require('../utils/media')
 const cameroonToday = () =>
   new Intl.DateTimeFormat('en-CA', {
@@ -23,10 +23,10 @@ async function registerEvent(models, user, body) {
       event.date < cameroonToday()
     )
       throw bad('Les inscriptions sont fermées pour cet événement.')
-    const existing = await EventRegistration.findOne({
+    const existing = user.id ? await EventRegistration.findOne({
       where: { eventId: event.id, userId: user.id },
       transaction,
-    })
+    }) : null
     if (existing && existing.status !== 'cancelled')
       return {
         status: existing.status,
@@ -40,10 +40,10 @@ async function registerEvent(models, user, body) {
         ? 'waitlist'
         : 'confirmed'
     const free = event.isFree || Number(event.price) === 0
-    await EventRegistration.create(
+    const registration = await EventRegistration.create(
       {
         eventId: event.id,
-        userId: user.id,
+        userId: user.id || null,
         name: [user.firstName, user.lastName || user.pseudo]
           .filter(Boolean)
           .join(' '),
@@ -52,6 +52,8 @@ async function registerEvent(models, user, body) {
         guests,
         status,
         ticketCode: `OP-${randomUUID().slice(0, 12).toUpperCase()}`,
+        ticketToken: randomBytes(32).toString('hex'),
+        unitPrice: free ? 0 : Number(event.price),
         paymentStatus: free && status === 'confirmed' ? 'paid' : 'unpaid',
         ticketIssuedAt: free && status === 'confirmed' ? new Date() : null,
       },
@@ -61,6 +63,7 @@ async function registerEvent(models, user, body) {
       await event.increment('registered', { by: guests, transaction })
     return {
       status,
+      registrationId: registration?.id,
       message:
         status === 'waitlist'
           ? 'Ajouté à la liste d’attente : ton groupe dépasse les places restantes.'

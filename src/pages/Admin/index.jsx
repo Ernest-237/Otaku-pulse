@@ -27,6 +27,7 @@ import CoinsSection from './sections/CoinsSection'
 import InvoicesSection from './sections/InvoicesSection'
 import FandomSection from './sections/FandomSection'
 import AnimeSection from './sections/AnimeSection'
+import SoundtracksSection from './sections/SoundtracksSection'
 // Icônes de navigation — vectorielles plutôt qu'émojis : chaque émoji
 // apportait sa propre palette, ce qui saturait visuellement le menu.
 import {
@@ -63,6 +64,7 @@ const NAV = [
       { id: 'contacts',   icon: Inbox,           label: 'Réservations'  },
       { id: 'fandom',     icon: Gamepad2,        label: 'Fandom'        },
       { id: 'anime',      icon: Tv,              label: 'Planning Anime'},
+      { id: 'soundtracks', icon: Tv,             label: 'Soundtracks'   },
       { id: 'users',      icon: Users,           label: 'Membres'       },
       { id: 'membership', icon: CreditCard,      label: 'Carte Membre'  },
     ],
@@ -246,6 +248,7 @@ export default function Admin() {
           {section==='hero'       && <HeroSection       toast={toast} />}
           {section==='fandom'     && <FandomSection     toast={toast} />}
           {section==='anime'      && <AnimeSection      toast={toast} />}
+          {section==='soundtracks' && <SoundtracksSection toast={toast} />}
           {section==='contacts'   && <ContactsSection   toast={toast} />}
           {section==='users'      && <UsersSection      toast={toast} />}
           {section==='membership' && <MembershipSection toast={toast} />}

@@ -1235,3 +1235,9 @@
     opacity: 0;
   }
 }
+
+.echoPanel { display: grid; gap: 18px; padding: 12px 4px; color: inherit; }
+.echoPanel p { line-height: 1.7; margin: 0; }
+.echoPanel input { width: 100%; box-sizing: border-box; padding: 14px; border: 1px solid #b68e55; border-radius: 8px; background: #201719; color: #ffe1ad; font: inherit; }
+.echoPanel summary { cursor: pointer; }
+.riddleInscription { font-family: Georgia, serif; font-size: 1.2rem; border-left: 2px solid #b68e55; padding-left: 18px; }

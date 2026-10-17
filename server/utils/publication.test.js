@@ -1,5 +1,14 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
+
+test('B2B events require public payment instructions before publishing and retain quota protection', () => {
+  const {eventPayload}=require('./publication')
+  const event={titleF:'Convention',city:'Douala',date:'2099-01-01',status:'upcoming',organizerName:'Promoteur',price:1000,isFree:false,capacity:10}
+  assert.throws(()=>eventPayload(event), /comment payer/)
+  const saved=eventPayload({...event,paymentInstructions:'Payer le promoteur au guichet',registered:500})
+  assert.equal(saved.organizerName,'Promoteur');assert.equal(saved.registered,undefined)
+  assert.throws(()=>eventPayload({capacity:2},{...event,registered:3,paymentInstructions:'Guichet'}), /capacité/)
+})
 const { postPayload, eventPayload, productPayload, pagination } = require('./publication')
 const { chapterAccess, chapterPayload } = require('./chapterPolicy')
 const { validateImage, normalizeImageFields, versionedImage } = require('./media')

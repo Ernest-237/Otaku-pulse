@@ -209,6 +209,7 @@ function EventDetails({ event, onRegistered }) {
       <p className={styles.prose}>
         {event.descF || 'Le programme sera précisé prochainement.'}
       </p>
+      {event.organizerName && <div className="editorial-notice"><strong>Organisé par {event.organizerName}</strong><p>{event.organizerContact}</p><p style={{whiteSpace:'pre-wrap'}}>{event.paymentInstructions}</p><p>Otaku Pulse gère les réservations. Règle directement l’organisateur : ton billet devient actif après vérification du paiement par notre équipe.</p></div>}
       {!open ? (
         <p className="editorial-notice">
           {event.status === 'cancelled'
@@ -263,7 +264,7 @@ function EventDetails({ event, onRegistered }) {
           <p>
             {event.isFree
               ? 'Réservation gratuite.'
-              : `Total pour ton groupe : ${(Number(event.price) * guests).toLocaleString('fr-FR')} FCFA. Le billet sera émis après confirmation du paiement par l’équipe.`}
+              : `Total pour ton groupe : ${(Number(event.price) * guests).toLocaleString('fr-FR')} FCFA. Règle directement ${event.organizerName || 'l’organisateur'}. Ton billet sera activé après vérification du paiement par l’équipe.`}
           </p>
           <Button type="submit" disabled={busy}>
             {busy

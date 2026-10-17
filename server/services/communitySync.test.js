@@ -4,10 +4,10 @@ const { readFileSync } = require('node:fs')
 const vm = require('node:vm')
 const { Op } = require('sequelize')
 
-function fixture(fetch) {
+function fixture(fetch, options = {}) {
   const writes = [],
     queries = []
-  const anime = { id: 'auto-anime', titleF: 'Example', malId: 1 }
+  const anime = { id: 'auto-anime', titleF: 'Example', malId: 1, ...options.anime }
   const module = { exports: {} }
   vm.runInNewContext(readFileSync(require.resolve('./communitySync'), 'utf8'), {
     module,
@@ -20,6 +20,7 @@ function fixture(fetch) {
     require: (name) => {
       if (name === 'sequelize') return { Op }
       if (name === './communityContent') return require('./communityContent')
+      if (name === './soundtrackProvider') return { fetchAnimeThemes: options.provider || (async () => []) }
       if (name === '../models')
         return {
           Anime: {
@@ -45,17 +46,28 @@ test('sync keeps last-good themes on upstream failure and records attempts to av
   const result = await f.run()
   assert.equal(result.errors.length, 2)
   assert.equal(result.themes, 0)
-  assert.equal(f.writes.length, 2)
+  assert.equal(f.writes.filter(w => w.values.themesAttemptedAt).length, 2)
   assert.ok(
-    f.writes.every((w) => w.values.themesAttemptedAt && !('themes' in w.values))
+    f.writes.every((w) => !('themes' in w.values))
   )
+})
+
+test('video provider failure preserves playable catalogue and schedules a retry without unlocking admin edits', async () => {
+  const previous = [{id:'old',kind:'OP',title:'Good',videoUrl:'https://v.animethemes.moe/Good.webm'}]
+  const f = fixture(async () => ({ok:true,json:async()=>({data:{openings:['New title'],endings:[]}})}), {anime:{themes:previous},provider:async()=>{throw new Error('AnimeThemes 503')}})
+  const result=await f.run()
+  assert.equal(result.errors.length,2)
+  const saved=f.writes.find(w=>'themes' in w.values)
+  assert.equal(saved.values.themes,previous)
+  assert.equal(saved.values.themesSyncedAt,null)
+  assert.equal(saved.query.where.themesLocked,false)
 })
 
 test('sync stops on provider rate limit and guards reads and writes against manual/locked edits', async () => {
   const f = fixture(async () => ({ ok: false, status: 429 }))
   const result = await f.run()
   assert.equal(result.errors.length, 1)
-  assert.equal(f.writes.length, 1)
+  assert.equal(f.writes.filter(w => w.values.themesAttemptedAt).length, 1)
   assert.equal(f.queries[1].where.source, 'auto')
   assert.equal(f.queries[1].where.isLocked, false)
   assert.equal(f.writes[0].query.where.isLocked, false)

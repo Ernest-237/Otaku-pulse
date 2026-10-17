@@ -132,6 +132,11 @@
   display: block;
   margin: 20px auto 0;
 }
+.play { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 8px 12px; border: 1px solid #9db38d; background: #d6e2c9; color: #183d2f; cursor: pointer; font-size: 12px; flex-shrink: 0; }
+.external { display: inline-flex; align-items: center; gap: 5px; color: #c5d3bd; font-size: 11px; flex-shrink: 0; }
+.player iframe, .player video { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #111; }
+.player p { margin-bottom: 16px; }
+.player a { display: inline-block; margin-top: 16px; }
 @media (max-width: 700px) {
   .layout {
     grid-template-columns: 1fr;

@@ -35,7 +35,7 @@ const CastleScene = forwardRef(function CastleScene(props, ref) {
 
   useEffect(() => {
     engine.current?.setState(props)
-  }, [props.roomId, props.active, props.paused, props.comfort, props.shift, props.lanternsOn])
+  }, [props.echoNode, props.roomId, props.active, props.paused, props.comfort, props.shift, props.lanternsOn])
 
   return <div ref={host} className={styles.scene} aria-label="Vue du Château de l’Infini" />
 })

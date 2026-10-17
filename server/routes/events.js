@@ -10,6 +10,17 @@ const { protect, restrictTo } = require('../middleware/auth');
 const { sendTicketConfirmed } = require('../utils/mailer');
 const router  = express.Router();
 
+// Distribution assistée par l’équipe : aucun compte participant requis.
+router.post('/:id/registrations', protect, restrictTo('admin','superadmin'), async (req, res, next) => {
+  try {
+    const { name, email, phone, guests } = req.body;
+    if (typeof name !== 'string' || !name.trim() || name.length > 100 || typeof email !== 'string' || email.length > 255 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || (phone && (typeof phone !== 'string' || phone.length > 20)))
+      return res.status(400).json({ error:'Nom, email valide et téléphone de 20 caractères maximum requis.' });
+    const result = await registerEvent(models, { firstName:name.trim(), email:email.trim(), phone }, { eventId:req.params.id, guests, whatsapp:phone });
+    res.status(201).json(result);
+  } catch(error) { next(error); }
+});
+
 // ── Helper : normalise imageUrl (data URL → imageData/imageMime) ──
 // même convention que server/routes/blog.js
 
@@ -89,6 +100,7 @@ router.delete('/registrations/:id', protect, async (req, res, next) => {
       const event = await Event.findByPk(reg.eventId, { transaction, lock: transaction.LOCK.UPDATE });
       const current = await EventRegistration.findByPk(reg.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!current || current.status === 'cancelled') return;
+      if (current.checkedInAt) throw Object.assign(new Error('Un billet déjà utilisé ne peut plus être annulé.'), { status: 400 });
       if (current.status === 'confirmed' && event) await event.update({ registered: Math.max(0, event.registered - (current.guests || 1)) }, { transaction });
       await current.update({ status: 'cancelled', ticketIssuedAt: null }, { transaction });
     });
@@ -125,16 +137,18 @@ router.patch('/registrations/:id/confirm-payment', protect, restrictTo('admin','
       const event = await Event.findByPk(entry.eventId, { transaction, lock: transaction.LOCK.UPDATE });
       const reg = await EventRegistration.findByPk(entry.id, { transaction, lock: transaction.LOCK.UPDATE });
       if (!reg || reg.status !== 'confirmed') throw Object.assign(new Error('Confirme une place avant de valider le paiement.'), { status: 400 });
-      if (!event || ['draft', 'cancelled'].includes(event.status)) throw Object.assign(new Error('Cet événement ne peut pas émettre de billet.'), { status: 400 });
+      if (!event || !['upcoming', 'ongoing'].includes(event.status) || (event.date && event.date < cameroonToday())) throw Object.assign(new Error('Cet événement ne peut pas émettre de billet.'), { status: 400 });
       if (reg.paymentStatus === 'paid') return { reg, event, repeated: true };
+      const reference = typeof req.body?.paymentReference === 'string' ? req.body.paymentReference.trim() : '';
+      if (reference.length > 200 || (event.organizerName && !reference)) throw Object.assign(new Error('Indique la référence du paiement confirmé par l’organisateur (200 caractères maximum).'), { status: 400 });
       const now = new Date();
-      await reg.update({ paymentStatus: 'paid', paidAt: now, ticketIssuedAt: now }, { transaction });
+      await reg.update({ paymentStatus: 'paid', paidAt: now, ticketIssuedAt: now, paymentReference: reference || null, paymentConfirmedBy: req.user.id }, { transaction });
       return { reg, event, repeated: false };
     });
     if (!result.repeated) {
       // Les notifications ne doivent jamais faire échouer un paiement déjà enregistré.
       Promise.resolve().then(async () => {
-        const user = await User.findByPk(result.reg.userId);
+        const user = result.reg.userId ? await User.findByPk(result.reg.userId) : { email:result.reg.email, pseudo:result.reg.name };
         if (user) await sendTicketConfirmed(user, result.event, result.reg);
       }).catch(e => console.error('❌ Email billet:', e.message));
     }

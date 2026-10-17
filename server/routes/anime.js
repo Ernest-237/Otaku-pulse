@@ -28,8 +28,8 @@ router.get('/quote-portraits', async (req, res) => {
 
 router.get('/themes', async (req, res, next) => {
   try {
-    const animes = await Anime.findAll({ where: { isActive: true }, attributes: ['id', 'titleF', 'themes', 'themesSyncedAt'], order: [['popularity', 'DESC']], limit: 100 });
-    res.json({ themes: animes.flatMap(a => a.themes || []), updatedAt: animes.map(a => a.themesSyncedAt).filter(Boolean).sort((a, b) => b - a)[0] || null });
+    const animes = await Anime.findAll({ where: { isActive: true, themesHidden: false }, attributes: ['id', 'titleF', 'themes', 'themesSyncedAt'], order: [['popularity', 'DESC']], limit: 100 });
+    res.json({ themes: animes.flatMap(a => (a.themes || []).filter(t => !t.hidden)), updatedAt: animes.map(a => a.themesSyncedAt).filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] || null });
   } catch (error) { next(error); }
 });
 
@@ -118,6 +118,10 @@ router.patch('/:id', protect, restrictTo('admin','superadmin'), async (req, res,
     // `source`, `externalId` et `externalSource` ne sont pas modifiables : ils
     // identifient l'origine de la fiche et servent de clé de déduplication.
     const { source, externalId, externalSource, ...allowed } = req.body;
+    if (allowed.themes !== undefined) {
+      allowed.themes = require('../services/soundtrackProvider').validateThemes(allowed.themes, anime);
+      allowed.themesLocked = true;
+    }
 
     // Toute modification de CONTENU verrouille la fiche : le bot ne la
     // réécrira plus jamais. C'est ce qui garantit qu'un titre traduit ou une

@@ -79,6 +79,7 @@ function normalizeThemes(data, anime) {
       .map((title, index) => ({
         id: `${anime.id}-${key}-${index}`,
         kind: key === 'openings' ? 'OP' : 'ED',
+        sequence: index + 1,
         title: title.slice(0, 350),
         animeTitle: anime.titleF,
         // This is explicitly a search link, never advertised as a playable audio URL.

@@ -16,7 +16,8 @@ function statusMeta(reg) {
   if (reg.status === 'waitlist') {
     return { color: '#f59e0b', label: "🕒 LISTE D'ATTENTE", active: false }
   }
-  if (reg.paymentStatus === 'paid') {
+  if (reg.checkedInAt) return { color: '#777', label: 'ENTRÉE ENREGISTRÉE', active: false }
+  if (reg.status === 'confirmed' && reg.paymentStatus === 'paid' && reg.ticketIssuedAt) {
     return { color: '#22c55e', label: '✅ BILLET CONFIRMÉ', active: true }
   }
   return { color: '#fb923c', label: '🟠 PAIEMENT EN ATTENTE', active: false }
@@ -30,6 +31,7 @@ export default function MyTickets({ title = 'Mes billets', showEmptyState = fals
     [user?.id], true
   )
   const [busyId, setBusyId] = useState(null)
+  const [ticketUrl, setTicketUrl] = useState('')
 
   const registrations = data?.registrations || []
 
@@ -63,6 +65,7 @@ export default function MyTickets({ title = 'Mes billets', showEmptyState = fals
   return (
     <div className={className}>
       {title && <h3 className={styles.title}><IconTicket size={18} /> {title}</h3>}
+      {ticketUrl && <p><a href={ticketUrl} target="_blank" rel="noreferrer">Ouvrir mon billet ↗</a></p>}
       <div className={styles.grid}>
         {registrations.map(reg => {
           const s = statusMeta(reg)
@@ -81,9 +84,11 @@ export default function MyTickets({ title = 'Mes billets', showEmptyState = fals
               ]}
               code={reg.ticketCode || reg.id.slice(0, 8).toUpperCase()}
               footer={
-                reg.status !== 'cancelled' && <button className={styles.cancelBtn} disabled={!!busyId} onClick={() => cancel(reg.id)}>
-                  Annuler
-                </button>
+                <>{reg.status !== 'cancelled' && <button className={styles.cancelBtn} disabled={!!busyId} onClick={async () => {
+                  setBusyId(reg.id)
+                  try { const result = await eventsApi.ticketLink(reg.id); setTicketUrl(result.path) } catch(err) { toast.error(err.message) } finally { setBusyId(null) }
+                }}>Afficher mon billet</button>}
+                {reg.status !== 'cancelled' && !reg.checkedInAt && <button className={styles.cancelBtn} disabled={!!busyId} onClick={() => cancel(reg.id)}>Annuler</button>}</>
               }
             />
           )

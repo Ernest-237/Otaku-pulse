@@ -1,9 +1,11 @@
-import { useState } from 'react'
-import { ExternalLink, Headphones } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ExternalLink, Headphones, Play } from 'lucide-react'
 import { useApi } from '../../../hooks/useApi'
 import { request } from '../../../api'
 import { useLang } from '../../../contexts/LangContext'
 import styles from './Soundtracks.module.css'
+import Modal from '../../../components/ui/Modal'
+import { useMusicControls } from '../../../contexts/MusicContext'
 
 export default function Soundtracks() {
   const { lang } = useLang()
@@ -11,6 +13,14 @@ export default function Soundtracks() {
   const [kind, setKind] = useState('OP')
   const [search, setSearch] = useState('')
   const [count, setCount] = useState(6)
+  const [selected, setSelected] = useState(null)
+  const [playbackError, setPlaybackError] = useState(false)
+  const { pauseForOverride, resumeFromOverride } = useMusicControls()
+  useEffect(() => {
+    if (!selected) return
+    pauseForOverride()
+    return () => resumeFromOverride()
+  }, [selected, pauseForOverride, resumeFromOverride])
   const { data, loading, error, refresh } = useApi(
     () => request('GET', '/api/anime/themes', null, false),
     []
@@ -33,13 +43,13 @@ export default function Soundtracks() {
           </h2>
           <p>
             {fr
-              ? 'Ces génériques qu’on ne passe jamais. Retrouve les titres de tes séries et pars à la recherche de leur vidéo.'
-              : 'The themes you never skip. Discover the songs from your series and search for their videos.'}
+              ? 'Ces génériques qu’on ne passe jamais. Explore les openings et endings et lance les vidéos disponibles sans quitter ta sélection.'
+              : 'The themes you never skip. Explore openings and endings and play available videos from your selection.'}
           </p>
           <small>
             {fr
-              ? 'Catalogue actualisé automatiquement · MyAnimeList / Jikan'
-              : 'Automatically updated catalogue · MyAnimeList / Jikan'}
+              ? 'Catalogue automatique · Jikan / AnimeThemes · Sélections Otaku Pulse'
+              : 'Automatic catalogue · Jikan / AnimeThemes · Otaku Pulse selections'}
           </small>
         </div>
         <div className={styles.library}>
@@ -96,11 +106,8 @@ export default function Soundtracks() {
             </p>
           ) : (
             themes.slice(0, count).map((t, i) => (
-              <a
+              <div
                 key={t.id}
-                href={t.url}
-                target="_blank"
-                rel="noreferrer"
                 className={styles.track}
               >
                 <span className={styles.number}>
@@ -109,12 +116,12 @@ export default function Soundtracks() {
                 <div>
                   <strong>{t.title}</strong>
                   <span>
-                    {t.animeTitle} ·{' '}
-                    {fr ? 'Rechercher la vidéo' : 'Search for video'}
+                    {t.animeTitle}{t.artist ? ` · ${t.artist}` : ''}
                   </span>
                 </div>
-                <ExternalLink size={16} />
-              </a>
+                {t.videoId || t.videoUrl ? <button className={styles.play} aria-label={`${fr ? 'Lire' : 'Play'} ${t.title}`} onClick={() => { setPlaybackError(false); setSelected(t) }}><Play size={16} /> {fr ? 'Lire' : 'Play'}</button> : null}
+                <a href={t.url} target="_blank" rel="noreferrer" className={styles.external} aria-label={`${t.videoId || t.videoUrl ? (fr ? 'Ouvrir la source de' : 'Open source for') : (fr ? 'Rechercher la vidéo de' : 'Search video for')} ${t.title}`}><ExternalLink size={16} />{!t.videoId && !t.videoUrl && <span>{fr ? 'Rechercher' : 'Search'}</span>}</a>
+              </div>
             ))
           )}
           {themes.length > count && (
@@ -127,6 +134,14 @@ export default function Soundtracks() {
           )}
         </div>
       </div>
+      <Modal isOpen={!!selected} onClose={() => setSelected(null)} title={selected?.title || 'Soundtrack'} wide>
+        {selected && <div className={styles.player}>
+          <p>{selected.animeTitle}{selected.artist ? ` · ${selected.artist}` : ''}</p>
+          {selected.videoId ? <iframe key={selected.id} title={selected.title} src={`https://www.youtube-nocookie.com/embed/${selected.videoId}`} allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" /> : <video key={selected.id} controls playsInline preload="metadata" src={selected.videoUrl} onError={() => setPlaybackError(true)} />}
+          {playbackError && <p role="alert">{fr ? 'Cette vidéo est indisponible. Tu peux ouvrir la source ci-dessous.' : 'This video is unavailable. Open the source below.'}</p>}
+          <a href={selected.url} target="_blank" rel="noreferrer">{fr ? 'Ouvrir la vidéo sur le site source ↗' : 'Open video on source website ↗'}</a>
+        </div>}
+      </Modal>
     </section>
   )
 }

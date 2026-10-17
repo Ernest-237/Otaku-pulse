@@ -215,6 +215,9 @@ const Event = sequelize.define('Event', {
   status:      { type: DataTypes.ENUM('upcoming','ongoing','past','cancelled','draft'), defaultValue:'upcoming' },
   featured:    { type: DataTypes.BOOLEAN, defaultValue: false },
   tags:        { type: DataTypes.JSONB, defaultValue: [] },
+  organizerName: { type: DataTypes.STRING(200) },
+  organizerContact: { type: DataTypes.STRING(200) },
+  paymentInstructions: { type: DataTypes.TEXT },
 }, { tableName: 'events', timestamps: true })
 
 // ══ EVENT_REGISTRATION (existant) ═══════════════════
@@ -234,6 +237,12 @@ const EventRegistration = sequelize.define('EventRegistration', {
   paymentStatus:  { type: DataTypes.ENUM('unpaid','paid'), defaultValue: 'unpaid' },
   paidAt:         { type: DataTypes.DATE },
   ticketIssuedAt: { type: DataTypes.DATE }, // billet définitif envoyé
+  ticketToken: { type: DataTypes.STRING(64), unique: true },
+  unitPrice: { type: DataTypes.INTEGER },
+  paymentReference: { type: DataTypes.STRING(200) },
+  paymentConfirmedBy: { type: DataTypes.UUID },
+  checkedInAt: { type: DataTypes.DATE },
+  checkedInBy: { type: DataTypes.UUID },
 }, { tableName: 'event_registrations', timestamps: true })
 
 // ══ HERO CONFIG (existant) ══════════════════════════
@@ -859,6 +868,9 @@ const Anime = sequelize.define('Anime', {
   themes:         { type: DataTypes.JSONB, defaultValue: [] },
   themesSyncedAt:  { type: DataTypes.DATE },
   themesAttemptedAt: { type: DataTypes.DATE },
+  themesLocked: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
+  themesHidden: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
+  themesError: { type: DataTypes.STRING(500) },
   characters:      { type: DataTypes.JSONB, defaultValue: [] }, // [{ name, role, imageUrl }]
   // ── SYNCHRONISATION AUTOMATIQUE ────────────────────
   // 'manual' : saisi par l'admin — le bot n'y touche JAMAIS.

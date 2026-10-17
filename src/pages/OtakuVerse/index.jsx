@@ -41,6 +41,7 @@ import {
   readProgress,
 } from './world'
 import useCastleAudio from './useCastleAudio'
+import { getEcho, readEchoProgress, ECHO_KEY, PUZZLES, normalizeAnswer } from './labyrinth'
 import styles from './OtakuVerse.module.css'
 
 const CastleScene = lazy(() => import('./CastleScene'))
@@ -77,6 +78,12 @@ function GuidedBackdrop({ room }) {
 }
 
 export default function OtakuVerse() {
+  const [echo, setEcho] = useState(readEchoProgress)
+  const [answer, setAnswer] = useState('')
+  const [answerError, setAnswerError] = useState('')
+  const echoRoom = getEcho(echo.node)
+  const puzzle = PUZZLES.find(p => !echo.solved.includes(p.id))
+  useEffect(() => { try { localStorage.setItem(ECHO_KEY, JSON.stringify(echo)) } catch {} }, [echo])
   const [active, setActive] = useState(false)
   const [roomId, setRoomId] = useState('threshold')
   const [progress, setProgress] = useState(readProgress)
@@ -187,6 +194,16 @@ export default function OtakuVerse() {
 
   const travel = useCallback(
     (destination) => {
+      if (destination.startsWith('echo:')) {
+        if (destination === 'echo:gate') { setAnswer(''); setAnswerError(''); setMenu('riddle'); return }
+        const node = (Math.imul(echo.node, 1664525) + (destination === 'echo:left' ? 1013904223 : 1013904224)) >>> 0
+        setEcho(current => ({ ...current, node, steps: current.steps + 1 }))
+        setRoomId(getEcho(node).roomId)
+        setShift(value => value + 1)
+        setMenu(null)
+        announce('Le passage se replie derrière toi. Un détail a changé?')
+        return
+      }
       if (!canEnterRoom(destination, progress)) {
         announce(
           'Les trois sceaux sont nécessaires pour ouvrir le cœur du château.'
@@ -203,7 +220,7 @@ export default function OtakuVerse() {
         transitionTimer.current = setTimeout(() => setTransitioning(false), 450)
       }
     },
-    [progress, comfort, announce]
+    [progress, comfort, announce, echo.node]
   )
 
   function enter() {
@@ -319,6 +336,7 @@ export default function OtakuVerse() {
                 <CastleScene
                   ref={scene}
                   roomId={roomId}
+                  echoNode={echo.node}
                   active={active}
                   paused={!!menu || hidden}
                   comfort={comfort}
@@ -548,7 +566,9 @@ export default function OtakuVerse() {
                   </span>
                 )}
               </section>
-              <div className={styles.journey}>
+<div className={styles.journey}>
+                <span className={styles.saveNote}>{echoRoom.name} · {echo.steps} passages</span>
+                <button className={styles.journeyButton} onClick={() => setMenu('labyrinth')}><DoorOpen size={15} /> Passages miroirs · {echo.solved.length}/5 portes</button>
                 <div
                   className={styles.seals}
                   data-testid="verse-progress"
@@ -634,6 +654,32 @@ export default function OtakuVerse() {
           </>
         )}
 
+        <Modal isOpen={menu === 'labyrinth'} onClose={() => setMenu(null)} title="Les ailes oubliées">
+          <div className={styles.echoPanel}>
+            <span className={styles.kicker}>ÉCHO {echoRoom.mark} · {echoRoom.name}</span><p>{echoRoom.description}</p>
+            <p>Deux couloirs presque identiques. Une porte scellée. Le château ne te rend jamais exactement la même salle.</p>
+            <button className={styles.actionButton} onClick={() => travel('echo:left')}>Suivre les lanternes pâles <ArrowLeft size={16} /></button>
+            <button className={styles.actionButton} onClick={() => travel('echo:right')}>Traverser le reflet écarlate <ArrowRight size={16} /></button>
+            <button className={styles.actionButton} onClick={() => travel('echo:gate')}><LockKeyhole size={16} /> {puzzle ? 'Porte '+(echo.solved.length+1)+' · Déchiffrer' : 'Consulter les découvertes'}</button>
+            <button className={styles.journeyButton} onClick={() => travel('threshold')}>Retrouver le seuil</button>
+          </div>
+        </Modal>
+        <Modal isOpen={menu === 'riddle'} onClose={() => setMenu(null)} title={puzzle ? 'Porte '+(echo.solved.length+1)+' · '+puzzle.title : 'Les cinq portes sont ouvertes'}>
+          {puzzle ? <form className={styles.echoPanel} onSubmit={event => {
+            event.preventDefault()
+            if (!puzzle.answers.includes(normalizeAnswer(answer))) { setAnswerError('La porte reste silencieuse. Observe l’indice et essaie encore.'); return }
+            setEcho(current => ({ ...current, solved: [...new Set([...current.solved, puzzle.id])] }))
+            travel('echo:right'); audio.play('seal'); announce('énigme résolue. Une nouvelle aile s’ouvre !')
+          }}>
+            <p className={styles.riddleInscription}>{puzzle.question}</p>
+            <details><summary>Observer les gravures</summary><p>{puzzle.hint}</p></details>
+            <label htmlFor="castle-answer">Inscrire ta réponse</label>
+            <input id="castle-answer" autoFocus value={answer} maxLength={100} autoComplete="off" onChange={event => { setAnswer(event.target.value); setAnswerError('') }} required aria-describedby="castle-answer-error" />
+            <p id="castle-answer-error" role="status">{answerError}</p>
+            <button className={styles.actionButton} type="submit">Présenter la réponse <DoorOpen size={16} /></button>
+            <small>Découvertes conservées sur cet appareil. Les concours seront annoncés séparément.</small>
+          </form> : <div className={styles.echoPanel}><p>Les cinq inscriptions ont livré leur secret. Les passages miroirs restent ouverts : poursuis ton exploration.</p><button className={styles.actionButton} onClick={() => travel('echo:left')}>Continuer dans l’infini</button></div>}
+        </Modal>
         <Modal
           isOpen={menu === 'map'}
           onClose={() => setMenu(null)}
