@@ -27,6 +27,13 @@ async function syncCommunity() {
         if (created) result.questions++
       }
     }
+    if (process.env.COMMUNITY_POSTS_ENABLED === 'true') {
+      try {
+        result.post = await require('./weeklyPost').publishWeekly(animes)
+      } catch (error) {
+        result.errors.push('Publication : ' + error.name)
+      }
+    }
     if (process.env.ANIME_THEMES_ENABLED !== 'false') {
       const cutoff = new Date(Date.now() - 7 * 86400000)
       const pending = await Anime.findAll({
@@ -57,43 +64,51 @@ async function syncCommunity() {
         },
         attributes: { exclude: ['coverImageData'] },
         order: [
-          ['themesAttemptedAt', 'ASC NULLS FIRST'],
+          ['themesAttemptedAt', 'ASC'],
           ['popularity', 'DESC'],
         ],
         limit: 20,
       })
+      let failures = 0
       for (const anime of pending) {
         await Anime.update(
           { themesAttemptedAt: new Date() },
           { where: { id: anime.id, source: 'auto', isLocked: false, themesLocked: false } }
         )
         try {
-          const res = await fetch(
-            `https://api.jikan.moe/v4/anime/${anime.malId}/themes`,
-            { signal: AbortSignal.timeout(12000) }
-          )
-          if (!res.ok) throw new Error(`Jikan ${res.status}`)
-          const body = await res.json()
-          let themes = normalizeThemes(body.data, anime)
-          let warning = null
-          if (process.env.ANIMETHEMES_ENABLED !== 'false') {
-            try {
-              const enriched = await fetchAnimeThemes(anime)
-              if (enriched.length) themes = [...enriched, ...themes.filter(t => !enriched.some(e => e.kind === t.kind && e.sequence === t.sequence))]
-            } catch (error) { warning = error.message; result.errors.push(`${anime.id}: ${error.message}`) }
-          }
+          const [jikan, videos] = await Promise.allSettled([
+            (async () => {
+              const res = await fetch(
+                `https://api.jikan.moe/v4/anime/${anime.malId}/themes`,
+                { signal: AbortSignal.timeout(8000) }
+              )
+              if (!res.ok) throw new Error('Jikan ' + res.status)
+              return normalizeThemes((await res.json()).data, anime)
+            })(),
+            process.env.ANIMETHEMES_ENABLED === 'false' ? [] : fetchAnimeThemes(anime),
+          ])
+          const errors = [jikan, videos].flatMap(r => r.status === 'rejected' ? [r.reason.message] : [])
+          const enriched = videos.value || []
+          let themes = [...enriched, ...(jikan.value || []).filter(t =>
+            !enriched.some(e => e.kind === t.kind && e.sequence === t.sequence))]
+          if (errors.length && !themes.length) throw new Error(errors.join(', '))
+          let warning = errors.join(', ') || null
+          if (warning) result.errors.push(anime.id + ': ' + warning)
+          if (!themes.length) warning ||= 'Aucun générique disponible'
           if (warning && anime.themes?.length) themes = anime.themes
           // Conditional write also protects an admin lock taken during the request.
           await Anime.update(
             { themes, themesSyncedAt: warning ? anime.themesSyncedAt || null : new Date(), themesError: warning?.slice(0,500) || null },
             { where: { id: anime.id, source: 'auto', isLocked: false, themesLocked: false } }
           )
-          result.themes++
+          if (themes.length && !warning) result.themes++
+          failures = 0
+          if (warning?.includes('429')) break
         } catch (error) {
           await Anime.update({ themesError: error.message.slice(0,500) }, { where: { id: anime.id, source:'auto', isLocked:false, themesLocked:false } })
           result.errors.push(`${anime.id}: ${error.message}`)
           // Preserve the last good catalogue; retry at the next scheduled run.
-          if (/429/.test(error.message)) break
+          if (/429/.test(error.message) || ++failures >= 3) break
         }
         await new Promise((resolve) => setTimeout(resolve, 1100))
       }

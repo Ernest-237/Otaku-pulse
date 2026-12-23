@@ -1,3 +1,4 @@
+import Noel from './components/Noel'
 // src/App.jsx — Toutes les routes + Manga Platform complète
 //
 // Découpage du bundle par route (React.lazy) : avant, chaque visiteur
@@ -68,6 +69,7 @@ export default function App() {
   return (
     <MusicProvider>
     <Music />
+    <Noel />
     <PolicyGate />
     {/* Un seul Suspense englobe toutes les routes : pendant qu'un morceau se
         télécharge, l'utilisateur voit le loader existant du site plutôt qu'un

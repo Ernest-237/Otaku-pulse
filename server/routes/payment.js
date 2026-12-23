@@ -1,7 +1,7 @@
 // server/routes/payment.js — Sequelize
 const express = require('express');
 const { Order } = require('../models/index');
-const { protect } = require('../middleware/auth');
+const { protect, restrictTo } = require('../middleware/auth');
 const router  = express.Router();
 
 router.post('/initiate', protect, async (req, res, next) => {
@@ -32,11 +32,12 @@ router.post('/initiate', protect, async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/confirm', protect, async (req, res, next) => {
+router.post('/confirm', protect, restrictTo('admin','superadmin'), async (req, res, next) => {
   try {
     const { orderId, reference } = req.body;
     const order = await Order.findByPk(orderId);
     if (!order) return res.status(404).json({ error: 'Commande introuvable.' });
+    if (order.status !== 'pending' || order.paymentStatus !== 'pending') return res.status(409).json({ error: 'Commande déjà traitée.' });
     const history = [...(order.statusHistory || []), { status: 'confirmed', note: 'Paiement confirmé.', changedAt: new Date() }];
     await order.update({
       paymentStatus: 'paid', paidAt: new Date(),

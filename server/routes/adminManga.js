@@ -177,10 +177,10 @@ router.get('/list', async (req, res, next) => {
     if (accessTier && accessTier !== 'all')  where.accessTier = accessTier
     if (language && language !== 'all')      where.language = language
     if (search) where[Op.or] = [
-      { titleF:    { [Op.iLike]: `%${search}%` } },
-      { titleE:    { [Op.iLike]: `%${search}%` } },
-      { authorName:{ [Op.iLike]: `%${search}%` } },
-      { slug:      { [Op.iLike]: `%${search}%` } },
+      { titleF:    { [Op.like]: `%${search}%` } },
+      { titleE:    { [Op.like]: `%${search}%` } },
+      { authorName:{ [Op.like]: `%${search}%` } },
+      { slug:      { [Op.like]: `%${search}%` } },
     ]
 
     const { rows: mangas, count } = await Manga.findAndCountAll({
@@ -240,7 +240,7 @@ router.get('/comments/list', async (req, res, next) => {
     if (mangaId)               where.mangaId = mangaId
     if (hidden === 'true')     where.isHidden = true
     if (hidden === 'false')    where.isHidden = false
-    if (search) where.content = { [Op.iLike]: `%${search}%` }
+    if (search) where.content = { [Op.like]: `%${search}%` }
 
     const { rows: comments, count } = await MangaComment.findAndCountAll({
       where,

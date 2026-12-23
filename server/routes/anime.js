@@ -1,3 +1,4 @@
+const { officialThemes } = require('../services/communityContent')
 // server/routes/anime.js — Planning animés (à venir/en cours), openings, personnages
 const express = require('express');
 const { Op } = require('sequelize');
@@ -28,8 +29,8 @@ router.get('/quote-portraits', async (req, res) => {
 
 router.get('/themes', async (req, res, next) => {
   try {
-    const animes = await Anime.findAll({ where: { isActive: true, themesHidden: false }, attributes: ['id', 'titleF', 'themes', 'themesSyncedAt'], order: [['popularity', 'DESC']], limit: 100 });
-    res.json({ themes: animes.flatMap(a => (a.themes || []).filter(t => !t.hidden)), updatedAt: animes.map(a => a.themesSyncedAt).filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] || null });
+    const animes = await Anime.findAll({ where: { isActive: true, themesHidden: false }, attributes: ['id', 'titleF', 'themes', 'themesSyncedAt','malId','source','isLocked','themesLocked'], order: [['popularity', 'DESC']] });
+    res.json({ themes: animes.flatMap(a => (a.themes?.length ? a.themes : officialThemes(a)).filter(t => !t.hidden)), updatedAt: animes.map(a => a.themesSyncedAt).filter(Boolean).sort((a, b) => new Date(b) - new Date(a))[0] || null });
   } catch (error) { next(error); }
 });
 

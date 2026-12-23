@@ -39,7 +39,7 @@ router.get('/requests', async (req, res, next) => {
     const { status = 'pending', search, limit = 100 } = req.query
     const where = {}
     if (status && status !== 'all') where.status = status
-    if (search) where.transactionId = { [Op.iLike]: `%${search}%` }
+    if (search) where.transactionId = { [Op.like]: `%${search}%` }
 
     const requests = await CoinPurchaseRequest.findAll({
       where,

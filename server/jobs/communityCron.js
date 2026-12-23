@@ -3,6 +3,7 @@ const { syncCommunity } = require('../services/communitySync')
 
 function startCommunityCron() {
   if (
+    process.env.COMMUNITY_POSTS_ENABLED !== 'true' &&
     process.env.FANDOM_BOT_ENABLED === 'false' &&
     process.env.ANIME_THEMES_ENABLED === 'false'
   )

@@ -16,8 +16,8 @@ router.get('/', async (req, res) => {
     if (category && category !== 'all') where.category = category
     if (featured === 'true') where.isFeatured = true
     if (search) where[Op.or] = [
-      { nameF:{ [Op.iLike]:`%${search}%` } },
-      { nameE:{ [Op.iLike]:`%${search}%` } },
+      { nameF:{ [Op.like]:`%${search}%` } },
+      { nameE:{ [Op.like]:`%${search}%` } },
     ]
 
     const products = await Product.findAll({
@@ -148,7 +148,7 @@ router.get('/admin/list', protect, restrictTo('admin','superadmin'), async (req,
   try {
     const { limit, offset } = pagination(req.query)
     const where = {}
-    if (req.query.search) where.nameF = { [Op.iLike]: `%${req.query.search}%` }
+    if (req.query.search) where.nameF = { [Op.like]: `%${req.query.search}%` }
     if (req.query.category && req.query.category !== 'all') where.category = req.query.category
     const { rows, count } = await Product.findAndCountAll({ where, limit, offset, order: [['createdAt','DESC']], attributes: { exclude: ['imageData'] }, include: [{ model: Supplier, as: 'supplier', attributes: ['id','name'] }] })
     res.json({ products: rows.map(p => { const j = p.toJSON(); if (p.imageMime) j.imageUrl = versionedImage(`/api/upload/product/${p.id}/image`, p.updatedAt); return j }), total: count })

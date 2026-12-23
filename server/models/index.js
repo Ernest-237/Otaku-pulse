@@ -1,4 +1,4 @@
-// server/models/index.js — OTAKU PULSE v2 PostgreSQL + Manga Platform + Coins
+// server/models/index.js — OTAKU PULSE v2 MySQL + Manga Platform + Coins
 const { DataTypes } = require('sequelize')
 const bcrypt        = require('bcryptjs')
 const { generateUniqueSlug } = require('../utils/slugify')
@@ -18,20 +18,20 @@ const User = sequelize.define('User', {
   whatsapp:            { type: DataTypes.STRING(20) },
   city:                { type: DataTypes.ENUM('Yaoundé','Douala','Bafoussam','Autre'), defaultValue:'Yaoundé' },
   quartier:            { type: DataTypes.STRING(100) },
-  avatar:              { type: DataTypes.TEXT, defaultValue:'' },
+  avatar:              { type: DataTypes.TEXT('long'), defaultValue:() => '' },
   bio:                 { type: DataTypes.STRING(280), defaultValue:'' },
   membershipPlan:      { type: DataTypes.ENUM('basic','plus','elite'), allowNull: true },
   membershipStatus:    { type: DataTypes.STRING(20), allowNull: true },
-  membershipExpiry:    { type: DataTypes.DATE, allowNull: true },
+  membershipExpiry:    { type: DataTypes.DATE(3), allowNull: true },
   membershipCardId:    { type: DataTypes.STRING(50), allowNull: true },
   lang:                { type: DataTypes.ENUM('fr','en'), defaultValue:'fr' },
   role:                { type: DataTypes.ENUM('user','publisher','partner','admin','superadmin'), defaultValue:'user' },
   isVerified:          { type: DataTypes.BOOLEAN, defaultValue: false },
   isBanned:            { type: DataTypes.BOOLEAN, defaultValue: false },
-  refreshToken:        { type: DataTypes.TEXT },
+  refreshToken:        { type: DataTypes.TEXT('long') },
   passwordResetToken:  { type: DataTypes.STRING(255) },
-  passwordResetExpiry: { type: DataTypes.DATE },
-  lastLogin:           { type: DataTypes.DATE },
+  passwordResetExpiry: { type: DataTypes.DATE(3) },
+  lastLogin:           { type: DataTypes.DATE(3) },
   loginCount:          { type: DataTypes.INTEGER, defaultValue: 0 },
   newsletterSubscribed:{ type: DataTypes.BOOLEAN, defaultValue: false },
   // ── CONNEXION GOOGLE (OAuth) ───────────────────────
@@ -41,7 +41,7 @@ const User = sequelize.define('User', {
   authProvider:        { type: DataTypes.ENUM('local','google'), defaultValue: 'local' },
   // ── MANGA PLATFORM ─────────────────────────────────
   isPublisher:         { type: DataTypes.BOOLEAN, defaultValue: false },
-  publisherInfo:       { type: DataTypes.JSONB, defaultValue: null },
+  publisherInfo:       { type: DataTypes.JSON, defaultValue: null },
   // ex: { bio, banner, social: {twitter, instagram}, validatedAt, totalMangas }
   // ── BOUTIQUE PARTENAIRE ────────────────────────────
   isPartner:           { type: DataTypes.BOOLEAN, defaultValue: false }, // boutique (Supplier) validée
@@ -52,7 +52,7 @@ const User = sequelize.define('User', {
   // default false : les comptes déjà créés pendant les tests sont aussi concernés,
   // le popup s'affiche donc automatiquement pour eux sans script de migration.
   hasAcceptedPolicy:   { type: DataTypes.BOOLEAN, defaultValue: false },
-  policyAcceptedAt:    { type: DataTypes.DATE },
+  policyAcceptedAt:    { type: DataTypes.DATE(3) },
   policyVersion:       { type: DataTypes.STRING(10) },
   policyAcceptanceId:  { type: DataTypes.STRING(30) }, // ex: CGU-XXXXX, preuve d'acceptation traçable
 }, {
@@ -80,10 +80,10 @@ const Supplier = sequelize.define('Supplier', {
   phone:       { type: DataTypes.STRING(20) },
   whatsapp:    { type: DataTypes.STRING(20) },
   city:        { type: DataTypes.STRING(100) },
-  address:     { type: DataTypes.TEXT },
-  logoData:    { type: DataTypes.TEXT },
+  address:     { type: DataTypes.TEXT('long') },
+  logoData:    { type: DataTypes.TEXT('long') },
   logoMime:    { type: DataTypes.STRING(50) },
-  description: { type: DataTypes.TEXT },
+  description: { type: DataTypes.TEXT('long') },
   commission:  { type: DataTypes.FLOAT, defaultValue: 0.25 },
   bankName:    { type: DataTypes.STRING(100) },
   bankAccount: { type: DataTypes.STRING(100) },
@@ -93,7 +93,7 @@ const Supplier = sequelize.define('Supplier', {
   // Validation de la candidature boutique partenaire — 'approved' par défaut pour
   // rester rétrocompatible avec les fournisseurs déjà créés directement par l'admin.
   status:        { type: DataTypes.ENUM('pending','approved','rejected','suspended'), defaultValue: 'approved' },
-  rejectedReason:{ type: DataTypes.TEXT },
+  rejectedReason:{ type: DataTypes.TEXT('long') },
   // ── VITRINE PUBLIQUE ───────────────────────────────
   // `slug` est le lien partageable du partenaire : /boutique/<slug>.
   // Généré depuis le nom à la création, modifiable ensuite par le partenaire.
@@ -101,14 +101,14 @@ const Supplier = sequelize.define('Supplier', {
   // deux boutiques créées au même instant ne peuvent pas réclamer la même URL.
   slug:        { type: DataTypes.STRING(50), unique: true },
   tagline:     { type: DataTypes.STRING(120) },   // accroche affichée sous le nom
-  bannerData:  { type: DataTypes.TEXT },          // image de couverture (base64)
+  bannerData:  { type: DataTypes.TEXT('long') },          // image de couverture (base64)
   bannerMime:  { type: DataTypes.STRING(50) },
   accent:      { type: DataTypes.STRING(7), defaultValue: '#16a34a' }, // couleur de la vitrine
   instagram:   { type: DataTypes.STRING(120) },
   tiktok:      { type: DataTypes.STRING(120) },
   viewCount:   { type: DataTypes.INTEGER, defaultValue: 0 },  // visites de la vitrine
   isActive:    { type: DataTypes.BOOLEAN, defaultValue: true },
-  notes:       { type: DataTypes.TEXT },
+  notes:       { type: DataTypes.TEXT('long') },
 }, {
   tableName: 'suppliers', timestamps: true,
   indexes: [{ unique: true, fields: ['slug'] }, { fields: ['status','isActive'] }],
@@ -132,18 +132,18 @@ const Product = sequelize.define('Product', {
     type: DataTypes.ENUM('posters','stickers','accessoires','kits','manga','livre','dessin','nutrition','echange','jeux'),
     allowNull: false
   },
-  tags:       { type: DataTypes.JSONB, defaultValue: [] },
+  tags:       { type: DataTypes.JSON, defaultValue: [] },
   nameF:      { type: DataTypes.STRING(255), allowNull: false },
   nameE:      { type: DataTypes.STRING(255) },
-  descF:      { type: DataTypes.TEXT },
-  descE:      { type: DataTypes.TEXT },
+  descF:      { type: DataTypes.TEXT('long') },
+  descE:      { type: DataTypes.TEXT('long') },
   price:      { type: DataTypes.INTEGER, allowNull: false, validate:{min:0} },
   oldPrice:   { type: DataTypes.INTEGER },
   currency:   { type: DataTypes.STRING(10), defaultValue: 'FCFA' },
-  imageData:  { type: DataTypes.TEXT },
+  imageData:  { type: DataTypes.TEXT('long') },
   imageMime:  { type: DataTypes.STRING(50) },
   imageUrl:   { type: DataTypes.STRING(500) },
-  images:     { type: DataTypes.JSONB, defaultValue: [] },
+  images:     { type: DataTypes.JSON, defaultValue: [] },
   emoji:      { type: DataTypes.STRING(10), defaultValue: '🎁' },
   badge:      { type: DataTypes.STRING(50) },
   stock:      { type: DataTypes.INTEGER, defaultValue: 0, validate:{min:0} },
@@ -160,7 +160,7 @@ const Order = sequelize.define('Order', {
   id:            { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   orderNumber:   { type: DataTypes.STRING(30), unique: true },
   userId:        { type: DataTypes.UUID, allowNull: false },
-  items:         { type: DataTypes.JSONB, defaultValue: [] },
+  items:         { type: DataTypes.JSON, defaultValue: [] },
   subtotal:      { type: DataTypes.INTEGER, allowNull: false },
   shipping:      { type: DataTypes.INTEGER, defaultValue: 0 },
   total:         { type: DataTypes.INTEGER, allowNull: false },
@@ -168,15 +168,17 @@ const Order = sequelize.define('Order', {
   whatsappNumber:{ type: DataTypes.STRING(20) },
   quartier:      { type: DataTypes.STRING(150) },
   city:          { type: DataTypes.STRING(100) },
-  fullAddress:   { type: DataTypes.TEXT },
+  fullAddress:   { type: DataTypes.TEXT('long') },
   status: {
     type: DataTypes.ENUM('pending','confirmed','preparing','shipped','delivered','cancelled','refunded'),
     defaultValue: 'pending'
   },
-  paymentMethod: { type: DataTypes.ENUM('mtn_money','orange_money','cash','card'), defaultValue:'mtn_money' },
+  paymentMethod: { type: DataTypes.ENUM('mtn_money','orange_money','cash','card','transfer'), defaultValue:'mtn_money' },
   paymentStatus: { type: DataTypes.ENUM('pending','paid','failed','refunded'), defaultValue:'pending' },
-  statusHistory: { type: DataTypes.JSONB, defaultValue: [] },
-  adminNotes:    { type: DataTypes.TEXT },
+  paidAt: { type: DataTypes.DATE(3) },
+  paymentReference: { type: DataTypes.STRING(200) },
+  statusHistory: { type: DataTypes.JSON, defaultValue: [] },
+  adminNotes:    { type: DataTypes.TEXT('long') },
   confirmationSent: { type: DataTypes.BOOLEAN, defaultValue: false },
 }, {
   tableName: 'orders', timestamps: true,
@@ -196,8 +198,8 @@ const Event = sequelize.define('Event', {
   id:          { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   titleF:      { type: DataTypes.STRING(200), allowNull: false },
   titleE:      { type: DataTypes.STRING(200) },
-  descF:       { type: DataTypes.TEXT },
-  descE:       { type: DataTypes.TEXT },
+  descF:       { type: DataTypes.TEXT('long') },
+  descE:       { type: DataTypes.TEXT('long') },
   date:        { type: DataTypes.DATEONLY, allowNull: false },
   timeStart:   { type: DataTypes.STRING(5) },
   timeEnd:     { type: DataTypes.STRING(5) },
@@ -208,16 +210,16 @@ const Event = sequelize.define('Event', {
   registered:  { type: DataTypes.INTEGER, defaultValue: 0 },
   price:       { type: DataTypes.INTEGER, defaultValue: 0 },
   isFree:      { type: DataTypes.BOOLEAN, defaultValue: false },
-  imageData:   { type: DataTypes.TEXT },
+  imageData:   { type: DataTypes.TEXT('long') },
   imageMime:   { type: DataTypes.STRING(50) },
   imageUrl:    { type: DataTypes.STRING(500) },
   img:         { type: DataTypes.STRING(10), defaultValue: '🎌' },
   status:      { type: DataTypes.ENUM('upcoming','ongoing','past','cancelled','draft'), defaultValue:'upcoming' },
   featured:    { type: DataTypes.BOOLEAN, defaultValue: false },
-  tags:        { type: DataTypes.JSONB, defaultValue: [] },
+  tags:        { type: DataTypes.JSON, defaultValue: [] },
   organizerName: { type: DataTypes.STRING(200) },
   organizerContact: { type: DataTypes.STRING(200) },
-  paymentInstructions: { type: DataTypes.TEXT },
+  paymentInstructions: { type: DataTypes.TEXT('long') },
 }, { tableName: 'events', timestamps: true })
 
 // ══ EVENT_REGISTRATION (existant) ═══════════════════
@@ -231,17 +233,17 @@ const EventRegistration = sequelize.define('EventRegistration', {
   whatsapp:{ type: DataTypes.STRING(20) },
   guests:  { type: DataTypes.INTEGER, defaultValue: 1 },
   status:  { type: DataTypes.ENUM('pending','confirmed','waitlist','cancelled'), defaultValue:'pending' },
-  notes:   { type: DataTypes.TEXT },
+  notes:   { type: DataTypes.TEXT('long') },
   ticketCode: { type: DataTypes.STRING(20) }, // code lisible affiché sur le billet (ex. OP-ABC123)
   // ── PAIEMENT (confirmé manuellement par l'admin) ────
   paymentStatus:  { type: DataTypes.ENUM('unpaid','paid'), defaultValue: 'unpaid' },
-  paidAt:         { type: DataTypes.DATE },
-  ticketIssuedAt: { type: DataTypes.DATE }, // billet définitif envoyé
+  paidAt:         { type: DataTypes.DATE(3) },
+  ticketIssuedAt: { type: DataTypes.DATE(3) }, // billet définitif envoyé
   ticketToken: { type: DataTypes.STRING(64), unique: true },
   unitPrice: { type: DataTypes.INTEGER },
   paymentReference: { type: DataTypes.STRING(200) },
   paymentConfirmedBy: { type: DataTypes.UUID },
-  checkedInAt: { type: DataTypes.DATE },
+  checkedInAt: { type: DataTypes.DATE(3) },
   checkedInBy: { type: DataTypes.UUID },
 }, { tableName: 'event_registrations', timestamps: true })
 
@@ -256,13 +258,13 @@ const HeroConfig = sequelize.define('HeroConfig', {
   line2E:       { type: DataTypes.STRING(200), defaultValue:'BEYOND THE' },
   accentF:      { type: DataTypes.STRING(100), defaultValue:"L'ÉCRAN" },
   accentE:      { type: DataTypes.STRING(100), defaultValue:'THE SCREEN' },
-  subtitleF:    { type: DataTypes.TEXT, defaultValue:"Premier service événementiel clé en main spécialisé dans l'immersion Otaku au Cameroun." },
-  subtitleE:    { type: DataTypes.TEXT, defaultValue:'First all-inclusive Otaku event service in Cameroon.' },
+  subtitleF:    { type: DataTypes.TEXT('long'), defaultValue:() => "Premier service événementiel clé en main spécialisé dans l'immersion Otaku au Cameroun." },
+  subtitleE:    { type: DataTypes.TEXT('long'), defaultValue:() => 'First all-inclusive Otaku event service in Cameroon.' },
   animeName:    { type: DataTypes.STRING(100), defaultValue:'Naruto' },
   primaryColor: { type: DataTypes.STRING(20),  defaultValue:'#22c55e' },
   secondColor:  { type: DataTypes.STRING(20),  defaultValue:'#86efac' },
   glowColor:    { type: DataTypes.STRING(20),  defaultValue:'rgba(34,197,94,0.4)' },
-  bgImageData:  { type: DataTypes.TEXT },
+  bgImageData:  { type: DataTypes.TEXT('long') },
   bgImageMime:  { type: DataTypes.STRING(50) },
   bgImageUrl:   { type: DataTypes.STRING(500), defaultValue:'/img/deku.jpg' },
   ctaPrimaryF:  { type: DataTypes.STRING(100), defaultValue:'⚡ Réserver mon événement' },
@@ -270,7 +272,7 @@ const HeroConfig = sequelize.define('HeroConfig', {
   ctaSecondaryF:{ type: DataTypes.STRING(100), defaultValue:'🎌 Voir les événements' },
   ctaSecondaryE:{ type: DataTypes.STRING(100), defaultValue:'🎌 See events' },
   launchDate:   { type: DataTypes.DATEONLY, defaultValue:'2026-06-30' },
-  statsJson:    { type: DataTypes.JSONB, defaultValue:[
+  statsJson:    { type: DataTypes.JSON, defaultValue:[
     { valueFr:'50+', valueEn:'50+', labelFr:'Thèmes Anime', labelEn:'Anime Themes' },
     { valueFr:'100+', valueEn:'100+', labelFr:'Événements', labelEn:'Events' },
     { valueFr:'3',   valueEn:'3',   labelFr:'Villes',       labelEn:'Cities' },
@@ -294,12 +296,12 @@ const Contact = sequelize.define('Contact', {
   time:       { type: DataTypes.STRING(5) },
   ville:      { type: DataTypes.STRING(100) },
   quartier:   { type: DataTypes.STRING(150) },
-  lieu:       { type: DataTypes.TEXT },
-  message:    { type: DataTypes.TEXT },
+  lieu:       { type: DataTypes.TEXT('long') },
+  message:    { type: DataTypes.TEXT('long') },
   source:     { type: DataTypes.STRING(50) },
   lang:       { type: DataTypes.ENUM('fr','en'), defaultValue: 'fr' },
   status:     { type: DataTypes.ENUM('new','contacted','quoted','confirmed','cancelled','completed'), defaultValue:'new' },
-  adminNotes: { type: DataTypes.TEXT },
+  adminNotes: { type: DataTypes.TEXT('long') },
 }, { tableName: 'contacts', timestamps: true })
 
 // ══ WISHLIST (existant) ═════════════════════════════
@@ -328,11 +330,11 @@ const MembershipRequest = sequelize.define('MembershipRequest', {
   email:      { type: DataTypes.STRING(255) },
   phone:      { type: DataTypes.STRING(30) },
   ville:      { type: DataTypes.STRING(50), defaultValue: 'Yaoundé' },
-  message:    { type: DataTypes.TEXT },
+  message:    { type: DataTypes.TEXT('long') },
   status:     { type: DataTypes.ENUM('pending','contacted','active','cancelled','expired'), defaultValue: 'pending' },
-  adminNotes: { type: DataTypes.TEXT },
+  adminNotes: { type: DataTypes.TEXT('long') },
   cardId:     { type: DataTypes.STRING(50) },
-  expiresAt:  { type: DataTypes.DATE },
+  expiresAt:  { type: DataTypes.DATE(3) },
 }, { tableName: 'MembershipRequests', timestamps: true })
 
 // ╔═══════════════════════════════════════════════════════════╗
@@ -345,22 +347,22 @@ const Manga = sequelize.define('Manga', {
   slug:             { type: DataTypes.STRING(120), allowNull: false, unique: true },
   titleF:           { type: DataTypes.STRING(200), allowNull: false },
   titleE:           { type: DataTypes.STRING(200) },
-  synopsisF:        { type: DataTypes.TEXT },
-  synopsisE:        { type: DataTypes.TEXT },
+  synopsisF:        { type: DataTypes.TEXT('long') },
+  synopsisE:        { type: DataTypes.TEXT('long') },
   authorId:         { type: DataTypes.UUID, allowNull: false },     // FK User (publisher)
   authorName:       { type: DataTypes.STRING(120) },                // dénormalisé pour affichage rapide
   // Images base64 comme tes produits
-  coverImageData:   { type: DataTypes.TEXT },
+  coverImageData:   { type: DataTypes.TEXT('long') },
   coverImageMime:   { type: DataTypes.STRING(50) },
-  bannerImageData:  { type: DataTypes.TEXT },
+  bannerImageData:  { type: DataTypes.TEXT('long') },
   bannerImageMime:  { type: DataTypes.STRING(50) },
   // Musique de fond optionnelle jouée pendant la lecture
-  bgMusicData:      { type: DataTypes.TEXT },
+  bgMusicData:      { type: DataTypes.TEXT('long') },
   bgMusicMime:      { type: DataTypes.STRING(50) },
   bgMusicName:      { type: DataTypes.STRING(150) },
   // Metadata
-  genres:           { type: DataTypes.JSONB, defaultValue: [] },    // ['action','romance','shonen']
-  tags:             { type: DataTypes.JSONB, defaultValue: [] },
+  genres:           { type: DataTypes.JSON, defaultValue: [] },    // ['action','romance','shonen']
+  tags:             { type: DataTypes.JSON, defaultValue: [] },
   language:         { type: DataTypes.ENUM('fr','en'), defaultValue: 'fr' },
   status:           { type: DataTypes.ENUM('ongoing','completed','hiatus','cancelled'), defaultValue: 'ongoing' },
   ageRating:        { type: DataTypes.ENUM('all','13+','16+','18+'), defaultValue: 'all' },
@@ -369,8 +371,8 @@ const Manga = sequelize.define('Manga', {
   isOfficial:       { type: DataTypes.BOOLEAN, defaultValue: false }, // badge "Certifié Otaku Pulse"
   // Modération
   moderationStatus: { type: DataTypes.ENUM('pending','approved','rejected','suspended'), defaultValue: 'pending' },
-  moderationNotes:  { type: DataTypes.TEXT },
-  rejectedReason:   { type: DataTypes.TEXT },
+  moderationNotes:  { type: DataTypes.TEXT('long') },
+  rejectedReason:   { type: DataTypes.TEXT('long') },
   // Compteurs dénormalisés
   totalChapters:    { type: DataTypes.INTEGER, defaultValue: 0 },
   viewCount:        { type: DataTypes.INTEGER, defaultValue: 0 },
@@ -382,7 +384,7 @@ const Manga = sequelize.define('Manga', {
   followerCount:    { type: DataTypes.INTEGER, defaultValue: 0 },   // ← NOUVEAU
   // Publication
   isFeatured:       { type: DataTypes.BOOLEAN, defaultValue: false },
-  publishedAt:      { type: DataTypes.DATE },
+  publishedAt:      { type: DataTypes.DATE(3) },
 }, {
   tableName: 'mangas', timestamps: true,
   indexes: [
@@ -400,14 +402,14 @@ const Chapter = sequelize.define('Chapter', {
   chapterNumber: { type: DataTypes.DECIMAL(10,2), allowNull: false }, // 1, 1.5, 2…
   title:         { type: DataTypes.STRING(200) },
   // Pages : array de { data: base64, mime, order, width?, height? }
-  pages:         { type: DataTypes.JSONB, defaultValue: [] },
+  pages:         { type: DataTypes.JSON, defaultValue: [] },
   pageCount:     { type: DataTypes.INTEGER, defaultValue: 0 },
   // Override accès (peut être différent du manga, ex: chapitre 1 = free même si manga premium)
   accessTier:    { type: DataTypes.ENUM('free','premium'), defaultValue: 'premium' },
   // ── COÛT EN COINS pour débloquer (si premium) ──
   coinCost:      { type: DataTypes.INTEGER, defaultValue: 5 },
   isPublished:   { type: DataTypes.BOOLEAN, defaultValue: false },
-  publishedAt:   { type: DataTypes.DATE },
+  publishedAt:   { type: DataTypes.DATE(3) },
   viewCount:     { type: DataTypes.INTEGER, defaultValue: 0 },
 }, {
   tableName: 'chapters', timestamps: true,
@@ -425,7 +427,7 @@ const ReadingProgress = sequelize.define('ReadingProgress', {
   chapterId:   { type: DataTypes.UUID, allowNull: false },
   pageIndex:   { type: DataTypes.INTEGER, defaultValue: 0 },
   isCompleted: { type: DataTypes.BOOLEAN, defaultValue: false },
-  readAt:      { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  readAt:      { type: DataTypes.DATE(3), defaultValue: DataTypes.NOW },
 }, {
   tableName: 'reading_progress', timestamps: true,
   indexes: [
@@ -441,8 +443,8 @@ const LibraryItem = sequelize.define('LibraryItem', {
   mangaId:   { type: DataTypes.UUID, allowNull: false },
   status:    { type: DataTypes.ENUM('reading','completed','plan_to_read','dropped','on_hold'), defaultValue: 'reading' },
   rating:    { type: DataTypes.INTEGER, validate: { min: 1, max: 5 } },
-  notesPrivate: { type: DataTypes.TEXT },
-  addedAt:   { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  notesPrivate: { type: DataTypes.TEXT('long') },
+  addedAt:   { type: DataTypes.DATE(3), defaultValue: DataTypes.NOW },
 }, {
   tableName: 'library_items', timestamps: true,
   indexes: [
@@ -458,7 +460,7 @@ const ChapterView = sequelize.define('ChapterView', {
   mangaId:   { type: DataTypes.UUID, allowNull: false },
   userId:    { type: DataTypes.UUID, allowNull: true },     // nullable pour anonyme
   ipHash:    { type: DataTypes.STRING(64) },                // hash IP pour anti-spam anonyme
-  viewedAt:  { type: DataTypes.DATE, defaultValue: DataTypes.NOW },
+  viewedAt:  { type: DataTypes.DATE(3), defaultValue: DataTypes.NOW },
 }, {
   tableName: 'chapter_views', timestamps: false,
   indexes: [
@@ -474,15 +476,15 @@ const Subscription = sequelize.define('Subscription', {
   userId:            { type: DataTypes.UUID, allowNull: false },
   planType:          { type: DataTypes.ENUM('daily','weekly','monthly','yearly'), allowNull: false },
   status:            { type: DataTypes.ENUM('pending','active','expired','cancelled'), defaultValue: 'pending' },
-  startsAt:          { type: DataTypes.DATE },
-  expiresAt:         { type: DataTypes.DATE },
+  startsAt:          { type: DataTypes.DATE(3) },
+  expiresAt:         { type: DataTypes.DATE(3) },
   amount:            { type: DataTypes.INTEGER, allowNull: false },
   currency:          { type: DataTypes.STRING(10), defaultValue: 'XAF' },
   paymentMethod:     { type: DataTypes.ENUM('mtn_money','orange_money','manual','cinetpay'), defaultValue: 'manual' },
   paymentReference:  { type: DataTypes.STRING(100) },
   whatsappNumber:    { type: DataTypes.STRING(20) },
   autoRenew:         { type: DataTypes.BOOLEAN, defaultValue: false },
-  adminNotes:        { type: DataTypes.TEXT },
+  adminNotes:        { type: DataTypes.TEXT('long') },
 }, {
   tableName: 'subscriptions', timestamps: true,
   indexes: [
@@ -499,13 +501,13 @@ const PublisherApplication = sequelize.define('PublisherApplication', {
   realName:       { type: DataTypes.STRING(120) },
   email:          { type: DataTypes.STRING(255) },
   phone:          { type: DataTypes.STRING(30) },
-  bio:            { type: DataTypes.TEXT },
-  portfolioLinks: { type: DataTypes.JSONB, defaultValue: [] },
-  sampleData:     { type: DataTypes.TEXT },          // base64 d'un échantillon
+  bio:            { type: DataTypes.TEXT('long') },
+  portfolioLinks: { type: DataTypes.JSON, defaultValue: [] },
+  sampleData:     { type: DataTypes.TEXT('long') },          // base64 d'un échantillon
   sampleMime:     { type: DataTypes.STRING(50) },
   status:         { type: DataTypes.ENUM('pending','approved','rejected'), defaultValue: 'pending' },
-  adminNotes:     { type: DataTypes.TEXT },
-  reviewedAt:     { type: DataTypes.DATE },
+  adminNotes:     { type: DataTypes.TEXT('long') },
+  reviewedAt:     { type: DataTypes.DATE(3) },
   reviewedBy:     { type: DataTypes.UUID },
 }, {
   tableName: 'publisher_applications', timestamps: true,
@@ -518,7 +520,7 @@ const MangaComment = sequelize.define('MangaComment', {
   mangaId:   { type: DataTypes.UUID, allowNull: false },
   chapterId: { type: DataTypes.UUID },                    // null = commentaire général sur le manga
   userId:    { type: DataTypes.UUID, allowNull: false },
-  content:   { type: DataTypes.TEXT, allowNull: false, validate: { len: { args: [1, 1000] } } },
+  content:   { type: DataTypes.TEXT('long'), allowNull: false, validate: { len: { args: [1, 1000] } } },
   pageIndex: { type: DataTypes.INTEGER },                 // null si pas attaché à une page précise
   parentId:  { type: DataTypes.UUID },                    // pour les réponses
   likeCount: { type: DataTypes.INTEGER, defaultValue: 0 },
@@ -539,7 +541,7 @@ const MangaRating = sequelize.define('MangaRating', {
   mangaId: { type: DataTypes.UUID, allowNull: false },
   userId:  { type: DataTypes.UUID, allowNull: false },
   rating:  { type: DataTypes.INTEGER, allowNull: false, validate: { min: 1, max: 5 } },
-  review:  { type: DataTypes.TEXT },
+  review:  { type: DataTypes.TEXT('long') },
 }, {
   tableName: 'manga_ratings', timestamps: true,
   indexes: [{ fields: ['mangaId','userId'], unique: true }]
@@ -616,9 +618,9 @@ const CoinPurchaseRequest = sequelize.define('CoinPurchaseRequest', {
     type: DataTypes.ENUM('pending','approved','rejected','cancelled'),
     defaultValue: 'pending',
   },
-  adminNotes:     { type: DataTypes.TEXT },
+  adminNotes:     { type: DataTypes.TEXT('long') },
   reviewedBy:     { type: DataTypes.UUID, allowNull: true },
-  reviewedAt:     { type: DataTypes.DATE, allowNull: true },
+  reviewedAt:     { type: DataTypes.DATE(3), allowNull: true },
 }, {
   tableName: 'coin_purchase_requests', timestamps: true,
   indexes: [
@@ -739,15 +741,15 @@ const CosplayEntry = sequelize.define('CosplayEntry', {
   pseudo:      { type: DataTypes.STRING(50) },          // dénormalisé
   characterName: { type: DataTypes.STRING(120), allowNull: false }, // perso incarné
   animeName:   { type: DataTypes.STRING(120) },         // anime source
-  description: { type: DataTypes.TEXT },
+  description: { type: DataTypes.TEXT('long') },
   // Photo cosplay en base64
-  imageData:   { type: DataTypes.TEXT, allowNull: false },
+  imageData:   { type: DataTypes.TEXT('long'), allowNull: false },
   imageMime:   { type: DataTypes.STRING(50), defaultValue: 'image/jpeg' },
   voteCount:   { type: DataTypes.INTEGER, defaultValue: 0 },
   // Modération
   status:      { type: DataTypes.ENUM('pending','approved','rejected'), defaultValue: 'approved' },
   // (approved par défaut = direct visible ; passe en 'pending' si tu veux valider avant)
-  adminNotes:  { type: DataTypes.TEXT },
+  adminNotes:  { type: DataTypes.TEXT('long') },
 }, {
   tableName: 'cosplay_entries', timestamps: true,
   indexes: [
@@ -769,9 +771,9 @@ const CosplayVote = sequelize.define('CosplayVote', {
 // ══ QUIZ QUESTION (questions otaku, gérées par admin) ═══
 const QuizQuestion = sequelize.define('QuizQuestion', {
   id:          { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
-  question:    { type: DataTypes.TEXT, allowNull: false },
+  question:    { type: DataTypes.TEXT('long'), allowNull: false },
   // 4 options stockées en JSON : ['opt A','opt B','opt C','opt D']
-  options:     { type: DataTypes.JSONB, allowNull: false, defaultValue: [] },
+  options:     { type: DataTypes.JSON, allowNull: false, defaultValue: [] },
   correctIndex:{ type: DataTypes.INTEGER, allowNull: false }, // index de la bonne réponse (0-3)
   category:    { type: DataTypes.STRING(60), defaultValue: 'general' }, // 'naruto','onepiece'...
   difficulty:  { type: DataTypes.ENUM('facile','moyen','difficile'), defaultValue: 'moyen' },
@@ -790,7 +792,7 @@ const QuizScore = sequelize.define('QuizScore', {
   bestScore:    { type: DataTypes.INTEGER, defaultValue: 0 },   // meilleur score atteint
   totalGames:   { type: DataTypes.INTEGER, defaultValue: 0 },   // parties jouées
   totalCorrect: { type: DataTypes.INTEGER, defaultValue: 0 },   // bonnes réponses cumulées
-  lastPlayedAt: { type: DataTypes.DATE },
+  lastPlayedAt: { type: DataTypes.DATE(3) },
 }, {
   tableName: 'quiz_scores', timestamps: true,
   indexes: [
@@ -807,7 +809,7 @@ const GameScore = sequelize.define('GameScore', {
   gameKey:    { type: DataTypes.STRING(40), allowNull: false }, // 'memory','reaction'...
   bestScore:  { type: DataTypes.INTEGER, defaultValue: 0 },
   totalPlays: { type: DataTypes.INTEGER, defaultValue: 0 },
-  lastPlayedAt: { type: DataTypes.DATE },
+  lastPlayedAt: { type: DataTypes.DATE(3) },
 }, {
   tableName: 'game_scores', timestamps: true,
   indexes: [
@@ -823,8 +825,8 @@ const FandomPageConfig = sequelize.define('FandomPageConfig', {
   titleE:       { type: DataTypes.STRING(200), defaultValue: 'FANDOM ARENA' },
   badgeF:       { type: DataTypes.STRING(200), defaultValue: 'ESPACE FANDOM' },
   badgeE:       { type: DataTypes.STRING(200), defaultValue: 'FANDOM SPACE' },
-  subtitleF:    { type: DataTypes.TEXT },
-  subtitleE:    { type: DataTypes.TEXT },
+  subtitleF:    { type: DataTypes.TEXT('long') },
+  subtitleE:    { type: DataTypes.TEXT('long') },
   eventDateStart: { type: DataTypes.DATEONLY },
   eventDateEnd:   { type: DataTypes.DATEONLY },
 }, { tableName: 'fandom_page_configs', timestamps: true })
@@ -834,12 +836,12 @@ const FandomActivity = sequelize.define('FandomActivity', {
   id:          { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   titleF:      { type: DataTypes.STRING(150), allowNull: false },
   titleE:      { type: DataTypes.STRING(150) },
-  descF:       { type: DataTypes.TEXT },
-  descE:       { type: DataTypes.TEXT },
+  descF:       { type: DataTypes.TEXT('long') },
+  descE:       { type: DataTypes.TEXT('long') },
   icon:        { type: DataTypes.STRING(10), defaultValue: '🎮' },
   linkTab:     { type: DataTypes.ENUM('cosplay','quizz','classement','custom'), defaultValue: 'custom' },
   externalUrl: { type: DataTypes.STRING(500) },
-  imageData:   { type: DataTypes.TEXT },
+  imageData:   { type: DataTypes.TEXT('long') },
   imageMime:   { type: DataTypes.STRING(50) },
   order:       { type: DataTypes.INTEGER, defaultValue: 0 },
   isActive:    { type: DataTypes.BOOLEAN, defaultValue: true },
@@ -854,9 +856,9 @@ const Anime = sequelize.define('Anime', {
   id:              { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
   titleF:          { type: DataTypes.STRING(200), allowNull: false },
   titleE:          { type: DataTypes.STRING(200) },
-  synopsisF:       { type: DataTypes.TEXT },
-  synopsisE:       { type: DataTypes.TEXT },
-  coverImageData:  { type: DataTypes.TEXT },
+  synopsisF:       { type: DataTypes.TEXT('long') },
+  synopsisE:       { type: DataTypes.TEXT('long') },
+  coverImageData:  { type: DataTypes.TEXT('long') },
   coverImageMime:  { type: DataTypes.STRING(50) },
   status:          { type: DataTypes.ENUM('upcoming','airing','ended'), defaultValue: 'upcoming' },
   month:           { type: DataTypes.DATEONLY, allowNull: false }, // 1er jour du mois concerné
@@ -865,13 +867,13 @@ const Anime = sequelize.define('Anime', {
   openingTitle:    { type: DataTypes.STRING(150) },
   openingUrl:      { type: DataTypes.STRING(500) },
   malId:          { type: DataTypes.INTEGER },
-  themes:         { type: DataTypes.JSONB, defaultValue: [] },
-  themesSyncedAt:  { type: DataTypes.DATE },
-  themesAttemptedAt: { type: DataTypes.DATE },
+  themes:         { type: DataTypes.JSON, defaultValue: [] },
+  themesSyncedAt:  { type: DataTypes.DATE(3) },
+  themesAttemptedAt: { type: DataTypes.DATE(3) },
   themesLocked: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
   themesHidden: { type: DataTypes.BOOLEAN, defaultValue: false, allowNull: false },
   themesError: { type: DataTypes.STRING(500) },
-  characters:      { type: DataTypes.JSONB, defaultValue: [] }, // [{ name, role, imageUrl }]
+  characters:      { type: DataTypes.JSON, defaultValue: [] }, // [{ name, role, imageUrl }]
   // ── SYNCHRONISATION AUTOMATIQUE ────────────────────
   // 'manual' : saisi par l'admin — le bot n'y touche JAMAIS.
   // 'auto'   : importé depuis AniList, rafraîchi à chaque passage du bot.
@@ -895,14 +897,14 @@ const Anime = sequelize.define('Anime', {
   score:           { type: DataTypes.INTEGER },      // note moyenne /100
   popularity:      { type: DataTypes.INTEGER },      // sert au tri du carrousel
   episodes:        { type: DataTypes.INTEGER },
-  genres:          { type: DataTypes.JSONB, defaultValue: [] },
+  genres:          { type: DataTypes.JSON, defaultValue: [] },
   siteUrl:         { type: DataTypes.STRING(300) },
   trailerUrl:      { type: DataTypes.STRING(300) },
 
   // Prochain épisode : c'est ce qui alimente « ça sort cette semaine ».
   nextEpisodeNumber: { type: DataTypes.INTEGER },
-  nextEpisodeAt:     { type: DataTypes.DATE },
-  syncedAt:          { type: DataTypes.DATE },
+  nextEpisodeAt:     { type: DataTypes.DATE(3) },
+  syncedAt:          { type: DataTypes.DATE(3) },
 
   order:           { type: DataTypes.INTEGER, defaultValue: 0 },
   isActive:        { type: DataTypes.BOOLEAN, defaultValue: true },
@@ -954,7 +956,7 @@ const Invoice = sequelize.define('Invoice', {
   clientEmail:    { type: DataTypes.STRING(160) },
   clientCity:     { type: DataTypes.STRING(60),  defaultValue: 'Yaoundé' },
   clientQuartier: { type: DataTypes.STRING(120) },
-  clientAddress:  { type: DataTypes.TEXT },
+  clientAddress:  { type: DataTypes.TEXT('long') },
 
   // ── Localisation de livraison ──────────────────────
   // Déduites du quartier via la table de référence côté frontend, mais
@@ -966,7 +968,7 @@ const Invoice = sequelize.define('Invoice', {
 
   // ── Lignes de facture ──────────────────────────────
   // [{ label, qty, unitPrice, total }] — montants entiers en FCFA
-  items:         { type: DataTypes.JSONB, defaultValue: [] },
+  items:         { type: DataTypes.JSON, defaultValue: [] },
 
   // ── Montants (entiers, FCFA — le XAF n'a pas de sous-unité) ──
   subtotal:      { type: DataTypes.INTEGER, defaultValue: 0 },
@@ -996,15 +998,15 @@ const Invoice = sequelize.define('Invoice', {
   amountPaid:    { type: DataTypes.INTEGER, defaultValue: 0 },
   // Historique des versements : [{ amount, method, at, by, note }]
   // Conservé même après annulation — c'est une trace comptable.
-  payments:      { type: DataTypes.JSONB, defaultValue: [] },
+  payments:      { type: DataTypes.JSON, defaultValue: [] },
   paymentMethod: { type: DataTypes.STRING(30) },
-  paidAt:        { type: DataTypes.DATE },
-  dueAt:         { type: DataTypes.DATE },
-  issuedAt:      { type: DataTypes.DATE },
+  paidAt:        { type: DataTypes.DATE(3) },
+  dueAt:         { type: DataTypes.DATE(3) },
+  issuedAt:      { type: DataTypes.DATE(3) },
   issuedBy:      { type: DataTypes.UUID },       // admin qui a émis
-  notes:         { type: DataTypes.TEXT },       // visible sur la facture
-  adminNotes:    { type: DataTypes.TEXT },       // interne, jamais imprimé
-  deletedAt:     { type: DataTypes.DATE },
+  notes:         { type: DataTypes.TEXT('long') },       // visible sur la facture
+  adminNotes:    { type: DataTypes.TEXT('long') },       // interne, jamais imprimé
+  deletedAt:     { type: DataTypes.DATE(3) },
 }, {
   tableName: 'invoices',
   timestamps: true,
@@ -1028,8 +1030,8 @@ User.hasMany(Invoice,    { foreignKey: 'userId',  as: 'invoices' })
 
 // ══ SYNC ══════════════════════════════════════════════
 const syncDatabase = async (force = false) => {
-  await sequelize.sync({ force, alter: !force })
-  console.log(`✅ Tables PostgreSQL ${force ? 'réinitialisées' : 'synchronisées'}`)
+  await sequelize.sync({ force, alter: false })
+  console.log(`✅ Tables MySQL ${force ? 'réinitialisées' : 'synchronisées'}`)
 
   // Garde-fou : le site doit toujours avoir au moins un administrateur.
   //
@@ -1091,35 +1093,6 @@ const syncDatabase = async (force = false) => {
     }
   } catch (err) { console.warn('⚠️ Correction tagline Hero ignorée:', err.message) }
 
-  // Corrige les contraintes de clé étrangère existantes (chapterId/mangaId) qui
-  // n'étaient pas en ON DELETE CASCADE — sync({alter:true}) ne modifie pas les
-  // contraintes déjà créées, donc on le fait explicitement ici. Sans ça, supprimer
-  // un manga/chapitre ayant des vues, favoris, notes ou commentaires échoue avec
-  // une erreur de contrainte de clé étrangère brute.
-  try {
-    const [rows] = await sequelize.query(`
-      SELECT tc.constraint_name, tc.table_name, kcu.column_name,
-             rc.delete_rule, ccu.table_name AS referenced_table, ccu.column_name AS referenced_column
-      FROM information_schema.table_constraints tc
-      JOIN information_schema.key_column_usage kcu
-        ON tc.constraint_name = kcu.constraint_name AND tc.table_schema = kcu.table_schema
-      JOIN information_schema.referential_constraints rc
-        ON tc.constraint_name = rc.constraint_name AND tc.table_schema = rc.constraint_schema
-      JOIN information_schema.constraint_column_usage ccu
-        ON rc.unique_constraint_name = ccu.constraint_name
-      WHERE tc.constraint_type = 'FOREIGN KEY'
-        AND tc.table_schema = 'public'
-        AND kcu.column_name IN ('chapterId','mangaId')
-        AND rc.delete_rule != 'CASCADE'
-    `)
-    for (const r of rows) {
-      try {
-        await sequelize.query(`ALTER TABLE "${r.table_name}" DROP CONSTRAINT "${r.constraint_name}"`)
-        await sequelize.query(`ALTER TABLE "${r.table_name}" ADD CONSTRAINT "${r.constraint_name}" FOREIGN KEY ("${r.column_name}") REFERENCES "${r.referenced_table}"("${r.referenced_column}") ON DELETE CASCADE`)
-        console.log(`✅ Contrainte ${r.constraint_name} (${r.table_name}.${r.column_name}) passée en ON DELETE CASCADE`)
-      } catch (err) { console.warn(`⚠️ Impossible de corriger ${r.constraint_name}:`, err.message) }
-    }
-  } catch (err) { console.warn('⚠️ Vérification des contraintes FK ignorée:', err.message) }
 }
 
 module.exports = {

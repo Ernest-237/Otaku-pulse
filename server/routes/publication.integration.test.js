@@ -17,10 +17,28 @@ function load(name, mocks) {
 }
 async function withRoute(t, route, fn) {
   const app = express(); app.use(express.json()); app.use(route); app.use((err, req, res, next) => res.status(err.status || 500).json({ error: err.message }))
-  const server = app.listen(0, '127.0.0.1')
+  // Shared hosts can isolate TCP listeners. Keep the same HTTP tests on a private socket.
+  const socketPath = process.env.TEST_SOCKET_DIR && require('node:path').join(
+    process.env.TEST_SOCKET_DIR, require('node:crypto').randomUUID()+'.sock')
+  const server = socketPath ? app.listen(socketPath) : app.listen(0, '127.0.0.1')
   await new Promise(resolve => server.once('listening', resolve))
   t.after(() => new Promise(resolve => server.close(resolve)))
   const request = async (path, { role, method = 'GET', body } = {}) => {
+    if (socketPath) return new Promise((resolve, reject) => {
+      const req = require('node:http').request({socketPath, path, method,
+        headers: {'content-type':'application/json', ...(role ? {'x-role':role} : {})}
+      }, res => {
+        let text = ''
+        res.setEncoding('utf8')
+        res.on('data', chunk => { text += chunk })
+        res.on('end', () => {
+          try { resolve({status:res.statusCode, data:JSON.parse(text)}) }
+          catch (err) { reject(err) }
+        })
+      })
+      req.on('error',reject)
+      req.end(body && JSON.stringify(body))
+    })
     const response = await fetch(`http://127.0.0.1:${server.address().port}${path}`, { method, headers: { 'content-type': 'application/json', ...(role ? { 'x-role': role } : {}) }, body: body && JSON.stringify(body) })
     return { status: response.status, data: await response.json() }
   }

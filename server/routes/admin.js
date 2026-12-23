@@ -1,4 +1,4 @@
-// server/routes/admin.js — PostgreSQL corrigé
+// server/routes/admin.js — MySQL corrigé
 const express  = require('express')
 const { Op, fn, col, literal } = require('sequelize')
 const { User, Product, Order, Event, Contact } = require('../models/index')
@@ -55,7 +55,7 @@ router.get('/dashboard', async (req, res, next) => {
       order: [['createdAt','DESC']], limit: 5,
     })
 
-    // ✅ CA par mois — PostgreSQL : TO_CHAR au lieu de DATE_FORMAT
+    // ✅ CA par mois — MySQL : TO_CHAR au lieu de DATE_FORMAT
     const sixMonthsAgo = new Date()
     sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 5)
     sixMonthsAgo.setDate(1)
@@ -132,8 +132,8 @@ router.get('/users', async (req, res, next) => {
     const where = {}
     if (role) where.role = role
     if (search) where[Op.or] = [
-      { pseudo: { [Op.iLike]: `%${search}%` } },  // ✅ iLike pour PostgreSQL
-      { email:  { [Op.iLike]: `%${search}%` } },
+      { pseudo: { [Op.like]: `%${search}%` } },  // ✅ iLike pour MySQL
+      { email:  { [Op.like]: `%${search}%` } },
     ]
     const offset = (parseInt(page) - 1) * parseInt(limit)
     const { rows: users, count: total } = await User.findAndCountAll({

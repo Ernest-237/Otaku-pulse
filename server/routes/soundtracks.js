@@ -8,7 +8,7 @@ const { pagination } = require('../utils/publication')
 router.use(protect, restrictTo('admin', 'superadmin'))
 router.get('/', async (req, res, next) => {
   try {
-    const where = req.query.search ? { titleF: { [Op.iLike]: `%${String(req.query.search).slice(0,200)}%` } } : {}
+    const where = req.query.search ? { titleF: { [Op.like]: `%${String(req.query.search).slice(0,200)}%` } } : {}
     const { limit, offset } = pagination(req.query, 15)
     const { rows, count } = await Anime.findAndCountAll({ where, limit, offset, order:[['popularity','DESC'],['id','ASC']], attributes:['id','titleF','source','malId','isLocked','isActive','themes','themesLocked','themesHidden','themesSyncedAt','themesAttemptedAt','themesError'] })
     res.json({ animes:rows, total:count, sync:getSyncState(), enabled:process.env.ANIME_THEMES_ENABLED !== 'false', videoProviderEnabled:process.env.ANIMETHEMES_ENABLED !== 'false' })

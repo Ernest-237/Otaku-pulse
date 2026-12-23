@@ -1,3 +1,4 @@
+import Agenda from './Agenda'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { blogApi, newsletterApi } from '../../api'
@@ -92,6 +93,7 @@ export default function BlogPage() {
             🍵
           </span>
         </header>
+        <Agenda />
         <div className={styles.filters}>
           <label>
             Rechercher

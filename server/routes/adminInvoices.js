@@ -209,10 +209,10 @@ router.get('/', async (req, res, next) => {
     if (search) {
       const q = `%${String(search).trim()}%`
       where[Op.or] = [
-        { invoiceNumber: { [Op.iLike]: q } },
-        { clientName:    { [Op.iLike]: q } },
-        { clientPhone:   { [Op.iLike]: q } },
-        { clientEmail:   { [Op.iLike]: q } },
+        { invoiceNumber: { [Op.like]: q } },
+        { clientName:    { [Op.like]: q } },
+        { clientPhone:   { [Op.like]: q } },
+        { clientEmail:   { [Op.like]: q } },
       ]
     }
 

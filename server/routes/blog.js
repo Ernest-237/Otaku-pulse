@@ -22,13 +22,13 @@ function getBlogModels() {
   const Post = db.models.Post || db.define('Post', {
     id:          { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
     title:       { type: DataTypes.STRING(255), allowNull: false },
-    excerpt:     { type: DataTypes.TEXT },
+    excerpt:     { type: DataTypes.TEXT('long') },
     content:     { type: DataTypes.TEXT('long'), allowNull: false },
     category:    { type: DataTypes.ENUM('blog','event','promo','partner'), defaultValue: 'blog' },
     // ── IMAGES : fichier base64 (TEXT illimité) OU lien URL ──
-    imageData:   { type: DataTypes.TEXT },          // base64 d'un fichier uploadé
+    imageData:   { type: DataTypes.TEXT('long') },          // base64 d'un fichier uploadé
     imageMime:   { type: DataTypes.STRING(50) },    // type MIME (image/png, image/jpeg...)
-    imageUrl:    { type: DataTypes.TEXT },           // lien externe OU data URL (TEXT au lieu de STRING(500))
+    imageUrl:    { type: DataTypes.TEXT('long') },           // lien externe OU data URL (TEXT au lieu de STRING(500))
     emoji:       { type: DataTypes.STRING(10), defaultValue: '📰' },
     isFeatured:  { type: DataTypes.BOOLEAN, defaultValue: false },
     isPublished: { type: DataTypes.BOOLEAN, defaultValue: false },
@@ -51,7 +51,7 @@ function getBlogModels() {
     name:        { type: DataTypes.STRING(100), allowNull: false },
     description: { type: DataTypes.STRING(255) },
     logo:        { type: DataTypes.STRING(10), defaultValue: '🤝' },
-    logoUrl:     { type: DataTypes.TEXT },           // TEXT pour accepter base64 aussi
+    logoUrl:     { type: DataTypes.TEXT('long') },           // TEXT pour accepter base64 aussi
     url:         { type: DataTypes.STRING(500) },
     isActive:    { type: DataTypes.BOOLEAN, defaultValue: true },
     order:       { type: DataTypes.INTEGER, defaultValue: 0 },
@@ -61,7 +61,7 @@ function getBlogModels() {
   const PromoPopup = db.models.PromoPopup || db.define('PromoPopup', {
     id:       { type: DataTypes.UUID, defaultValue: DataTypes.UUIDV4, primaryKey: true },
     title:    { type: DataTypes.STRING(100), allowNull: false },
-    text:     { type: DataTypes.TEXT },
+    text:     { type: DataTypes.TEXT('long') },
     emoji:    { type: DataTypes.STRING(10), defaultValue: '🔥' },
     code:     { type: DataTypes.STRING(30) },
     url:      { type: DataTypes.STRING(500) },
@@ -85,7 +85,7 @@ router.get('/', async (req, res, next) => {
     const { category, search } = req.query;
     const { limit, page, offset } = pagination(req.query);
     const where = { isPublished: true, [Op.or]: [{ publishedAt: null }, { publishedAt: { [Op.lte]: new Date() } }] };
-    if (search) where.title = { [Op.iLike]: '%' + String(search).slice(0, 100) + '%' };
+    if (search) where.title = { [Op.like]: '%' + String(search).slice(0, 100) + '%' };
     if (category && category !== 'all') where.category = category;
 
 
@@ -155,7 +155,7 @@ router.get('/admin/posts', protect, restrictTo('admin','superadmin'), async (req
     const where = {};
     if (req.query.state === 'draft') where.isPublished = false;
     if (req.query.state === 'published') where.isPublished = true;
-    if (req.query.search) where.title = { [Op.iLike]: `%${String(req.query.search).slice(0, 100)}%` };
+    if (req.query.search) where.title = { [Op.like]: `%${String(req.query.search).slice(0, 100)}%` };
     const { rows, count } = await Post.findAndCountAll({ where, limit, offset, order: [['updatedAt','DESC']], attributes: { exclude: ['imageData'] } });
     res.json({ posts: rows.map(p => { const j = p.toJSON(); if (!j.imageUrl && j.imageMime) j.imageUrl = versionedImage(`/api/blog/${j.id}/image`, j.updatedAt); return j; }), total: count });
   } catch (err) { next(err); }
@@ -260,3 +260,5 @@ router.patch('/popup/:id', protect, restrictTo('admin','superadmin'), async (req
 });
 
 module.exports = router;
+
+module.exports.getBlogModels = getBlogModels

@@ -609,3 +609,13 @@
   .postBody { padding: 1rem; }
   .postTitle { font-size: 1rem; }
 }
+.agenda {width:min(1080px,92%);margin:36px auto;color:var(--text)}
+.agenda h2{font-size:clamp(22px,4vw,32px);letter-spacing:-.04em;margin:4px 0 18px}
+.agenda>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin-bottom:15px}
+.agenda a{color:inherit;text-decoration:none;font-size:14px}
+.agenda>div a{display:grid;gap:10px;padding:24px;border:1px solid var(--border);background:linear-gradient(115deg,var(--neon-soft),transparent),var(--bg-alt);border-radius:18px}
+.agenda>div a:last-child{background:linear-gradient(115deg,#16a34a12,transparent),var(--bg-alt)}
+.agenda a:hover,.agenda a:focus-visible{border-color:var(--neon);text-decoration:underline}
+.agenda b,.agenda strong{color:var(--text);font-size:13px}
+.agenda h3{font-size:21px}
+.agenda p{line-height:1.6}

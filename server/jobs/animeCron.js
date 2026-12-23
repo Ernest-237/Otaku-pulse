@@ -28,7 +28,7 @@ async function runSync(label, opts = {}) {
   try {
     console.log(`🤖 Synchro anime — ${label}`)
     const result = await syncAnime(opts)
-    if (opts.prune) await pruneStale()
+    if (opts.prune && result.total && !result.errors.length) await pruneStale()
     // Run against the fresh catalogue, including on a brand-new installation.
     await require('../services/communitySync').syncCommunity()
     return result
@@ -59,14 +59,14 @@ function startAnimeCron() {
 
   // Premier remplissage au démarrage si la base est vide, pour qu'une
   // installation neuve n'attende pas jusqu'à 4 h du matin pour afficher
-  // quelque chose. Différé de 20 s : la connexion Postgres doit être établie
+  // quelque chose. Différé de 20 s : la connexion MySQL doit être établie
   // et le serveur doit d'abord répondre aux requêtes.
   setTimeout(async () => {
     try {
       const { Anime } = require('../models/index')
-      const n = await Anime.count({ where: { source: 'auto' } })
-      if (n === 0) {
-        console.log('🌱 Aucun animé importé — premier remplissage automatique')
+      const last = await Anime.max('syncedAt', { where: { source: 'auto' } })
+      if (!last || Date.now() - new Date(last).getTime() > 21600000) {
+        console.log('🌱 Catalogue absent ou ancien — synchronisation')
         await runSync('initiale', { perPage: 25 })
       }
     } catch (err) {

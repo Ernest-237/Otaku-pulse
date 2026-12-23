@@ -94,7 +94,7 @@ test('successful sync stores both OP/ED and overlapping runs are skipped', async
   const updates = f.writes.filter((w) => w.values.themes)
   assert.equal(updates.length, 2)
   assert.deepEqual(
-    updates[0].values.themes.map((t) => t.kind),
+    Array.from(updates[0].values.themes, t => t.kind),
     ['OP', 'ED']
   )
   assert.ok(
@@ -102,4 +102,10 @@ test('successful sync stores both OP/ED and overlapping runs are skipped', async
       (w) => w.query.where.source === 'auto' && w.query.where.isLocked === false
     )
   )
+})
+
+test('AnimeThemes still supplies tracks when Jikan is down', async () => {
+  const f = fixture(async () => ({ok:false,status:503}), {provider:async()=>[{kind:'OP',sequence:1}]})
+  await f.run()
+  assert.equal(f.writes.filter(w=>w.values.themes?.[0].kind==='OP').length,2)
 })

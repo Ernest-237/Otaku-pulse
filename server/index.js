@@ -1,16 +1,27 @@
 // server/index.js — OTAKU PULSE v2
-require('dotenv').config()
+// Hostinger replaces hbuilds/current on each deployment. Keep credentials
+// and the migration lock outside both the checkout and the web root.
+const path = require('node:path')
+const domainRoot = __dirname.split('/hbuilds/')[0]
+const runtime = domainRoot === __dirname ? null : path.join(domainRoot, '.otaku-runtime')
+require('dotenv').config(runtime ? { path: path.join(runtime, '.env') } : {})
 const express   = require('express')
 const cors      = require('cors')
 const helmet    = require('helmet')
 const morgan    = require('morgan')
 const rateLimit = require('express-rate-limit')
-const path      = require('path')
+
 
 const { sequelize } = require('./config/database')
 const { syncDatabase } = require('./models/index')
 
 const app = express()
+const maintenance = path.join(runtime || path.join(__dirname, 'tmp'), 'migration.lock')
+app.use((req,res,next)=>{
+  if (!require('node:fs').existsSync(maintenance)) return next()
+  if (req.method === 'GET' && /^\/api\/(health|anime|anime\/themes|events|blog|products|manga)$/.test(req.path)) return next()
+  res.set('Retry-After','120').status(503).json({error:'Migration en cours. Réessaie dans deux minutes.'})
+})
 let dbStatus = 'connecting'
 
 app.use(helmet({
@@ -76,7 +87,7 @@ app.use('/api/soundtracks', require('./routes/soundtracks'))
 
 // Health
 app.get('/api/health', (req, res) => {
-  res.json({ status:'OK', version:'2.0.0', db:dbStatus, env:process.env.NODE_ENV })
+  res.json({ status:'OK', version:'2.1.0', db:dbStatus, env:process.env.NODE_ENV })
 })
 
 
@@ -94,7 +105,7 @@ app.use((err, req, res, next) => {
 
 const PORT = process.env.PORT || 4000
 
-app.listen(PORT, () => {
+app.listen(PORT, ...(process.env.BIND_ADDRESS ? [process.env.BIND_ADDRESS] : []), () => {
   console.log(`🚀 Otaku Pulse API v2 — port ${PORT}`)
 })
 
@@ -104,7 +115,7 @@ const initialize = async () => {
     dbStatus = 'connected'
   } catch (error) {
     dbStatus = 'disconnected'
-    console.error('❌ PostgreSQL connexion échouée :', error.message)
+    console.error('❌ MySQL connexion échouée :', error.message)
     return
   }
 
@@ -117,6 +128,11 @@ const initialize = async () => {
     }
   }
 
+  if (process.env.BOTS_ENABLED === 'false') return
+  // A migration lock blocks all scheduled writes until verification finishes.
+  while (require('node:fs').existsSync(maintenance)) {
+    await new Promise(resolve => setTimeout(resolve, 5000))
+  }
   for (const [name, start] of [
     ['anime', () => require('./jobs/animeCron').startAnimeCron()],
     ['communauté', () => require('./jobs/communityCron').startCommunityCron()],

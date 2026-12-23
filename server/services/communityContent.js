@@ -116,3 +116,18 @@ module.exports = {
   normalizeThemes,
   validateAnswers,
 }
+
+// Links published by ONE PIECE Official, Elbaph arc, April 2026.
+function officialThemes(anime) {
+  if (anime.malId !== 21 || anime.source !== 'auto' || anime.isLocked || anime.themesLocked) return []
+  return [
+    ['OP','Luminous','AiNA THE END','X48ZNGHBa8A'],
+    ['ED','Future','36km/h','Qx-XXzEUm-8'],
+  ].map(([kind,title,artist,videoId])=>({
+    id: anime.id + '-official-' + videoId, kind, title, artist, videoId,
+    animeTitle: anime.titleF, provider: 'ONE PIECE Official',
+    url: 'https://www.youtube.com/watch?v=' + videoId,
+    source: 'https://one-piece.com/news/78689/index.html',
+  }))
+}
+module.exports.officialThemes = officialThemes

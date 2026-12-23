@@ -223,7 +223,7 @@ router.get('/', protect, restrictTo('admin','superadmin'), async (req, res) => {
     const { search, active } = req.query
     const where = {}
     if (active !== undefined) where.isActive = active === 'true'
-    if (search) where.name = { [Op.iLike]: `%${search}%` }
+    if (search) where.name = { [Op.like]: `%${search}%` }
 
     const suppliers = await Supplier.findAll({
       where,

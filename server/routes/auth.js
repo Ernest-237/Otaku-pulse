@@ -63,6 +63,7 @@ router.post('/refresh', async (req, res) => {
     const user = await User.findByPk(decoded.id)
     if (!user || user.refreshToken !== refreshToken)
       return res.status(401).json({ error: 'Refresh token invalide.' })
+    if (user.isBanned) return res.status(403).json({ error: 'Compte suspendu.' })
     const tokens = generateTokens(user.id)
     await user.update({ refreshToken: tokens.refreshToken })
     res.json(tokens)

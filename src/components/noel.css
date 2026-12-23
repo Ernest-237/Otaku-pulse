@@ -1,0 +1,8 @@
+.opSnow { position:fixed; inset:0; pointer-events:none; z-index:36; overflow:hidden }
+.opSnow i { position:absolute; opacity:0; color:#ef91ad; text-shadow:0 0 4px #fff; font:16px serif; animation:opFall 26s linear infinite }
+@keyframes opFall { 0% {transform:translateY(-2vh)} 4%,21% {opacity:.6} 34%,100% {opacity:0;transform:translate(22px,88vh) rotate(110deg)} }
+.opNoel { position:fixed; right:12px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:95; display:flex; align-items:center; max-width:calc(100vw - 24px); padding:6px 10px; gap:8px; font-size:13px; color:#fff3ef; background:linear-gradient(120deg,#281637,#601538); border:1px solid #fb95b3; box-shadow:0 8px 26px #25122d33; border-radius:24px 24px 6px; pointer-events:none; animation:opGift .45s ease-out }
+.opNoel strong {font-size:19px;color:#ffda86}
+.opNoel button {pointer-events:auto;align-self:flex-start;cursor:pointer;background:none;border:0;color:white;font-size:22px;width:38px;height:40px}
+@keyframes opGift {from{opacity:0;transform:translateY(14px) rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){.opSnow{display:none}.opNoel{animation:none}}

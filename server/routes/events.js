@@ -160,7 +160,7 @@ router.get('/admin/list', protect, restrictTo('admin','superadmin'), async (req,
   try {
     const { limit, offset } = pagination(req.query);
     const where = {};
-    if (req.query.search) where.titleF = { [Op.iLike]: `%${req.query.search}%` };
+    if (req.query.search) where.titleF = { [Op.like]: `%${req.query.search}%` };
     if (req.query.status) where.status = req.query.status;
     const { rows, count } = await Event.findAndCountAll({ where, limit, offset, order: [['date','DESC']], attributes: { exclude: ['imageData'] } });
     res.json({ events: rows.map(withImageUrl), total: count });

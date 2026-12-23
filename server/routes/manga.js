@@ -1,5 +1,6 @@
 // server/routes/manga.js — Catalogue manga + détail
 const router = require('express').Router()
+const Sequelize = require('sequelize')
 const { Op } = require('sequelize')
 const { body, validationResult } = require('express-validator')
 const { Manga, Chapter, User, MangaRating, ReadingProgress, LibraryItem } = require('../models/index')
@@ -24,24 +25,24 @@ router.get('/', optionalAuth, async (req, res) => {
     const { genre, status, language, accessTier, search, sort = 'recent', limit = 24, page = 1, featured } = req.query
 
     const where = { moderationStatus: 'approved' }
-    if (genre)       where.genres   = { [Op.contains]: [genre] }
+    if (genre)       where[Op.and] = Sequelize.where(Sequelize.fn('JSON_CONTAINS', Sequelize.col('genres'), JSON.stringify(String(genre))), 1)
     if (status)      where.status   = status
     if (language)    where.language = language
     if (accessTier)  where.accessTier = accessTier
     if (featured === 'true') where.isFeatured = true
     if (search) where[Op.or] = [
-      { titleF:    { [Op.iLike]: `%${search}%` } },
-      { titleE:    { [Op.iLike]: `%${search}%` } },
-      { authorName:{ [Op.iLike]: `%${search}%` } },
+      { titleF:    { [Op.like]: `%${search}%` } },
+      { titleE:    { [Op.like]: `%${search}%` } },
+      { authorName:{ [Op.like]: `%${search}%` } },
     ]
 
     const orderMap = {
-      recent:    [['publishedAt','DESC NULLS LAST'],['createdAt','DESC']],
+      recent:    [['publishedAt','DESC'],['createdAt','DESC']],
       popular:   [['viewCount','DESC']],
       rating:    [['averageRating','DESC'],['ratingCount','DESC']],
       alphabet:  [['titleF','ASC']],
     }
-    // Note: PostgreSQL accepte 'DESC NULLS LAST' mais Sequelize via array uniquement ['col','DESC']
+    // Note: MySQL accepte 'DESC' mais Sequelize via array uniquement ['col','DESC']
     const order = sort === 'recent'
       ? [['publishedAt','DESC'],['createdAt','DESC']]
       : (orderMap[sort] || orderMap.recent)
