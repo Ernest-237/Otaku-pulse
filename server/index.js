@@ -16,6 +16,8 @@ const { sequelize } = require('./config/database')
 const { syncDatabase } = require('./models/index')
 
 const app = express()
+// LiteSpeed forwards requests over loopback. Never trust arbitrary remote peers.
+if (runtime) app.set('trust proxy', 'loopback')
 const maintenance = path.join(runtime || path.join(__dirname, 'tmp'), 'migration.lock')
 app.use((req,res,next)=>{
   if (!require('node:fs').existsSync(maintenance)) return next()
@@ -87,7 +89,7 @@ app.use('/api/soundtracks', require('./routes/soundtracks'))
 
 // Health
 app.get('/api/health', (req, res) => {
-  res.json({ status:'OK', version:'2.1.0', db:dbStatus, env:process.env.NODE_ENV })
+  res.json({ status:'OK', version:'2.1.1', db:dbStatus, env:process.env.NODE_ENV })
 })
 
 

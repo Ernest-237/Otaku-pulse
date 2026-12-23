@@ -1,6 +1,6 @@
-const { Op } = require('sequelize')
+const { Op, where, fn, col } = require('sequelize')
 const { Anime, QuizQuestion } = require('../models')
-const { buildQuestions, normalizeThemes } = require('./communityContent')
+const { buildQuestions, normalizeThemes, officialIds, officialThemes } = require('./communityContent')
 const { fetchAnimeThemes } = require('./soundtrackProvider')
 let running = false
 let lastRun = null
@@ -35,6 +35,21 @@ async function syncCommunity() {
       }
     }
     if (process.env.ANIME_THEMES_ENABLED !== 'false') {
+      // Fill empty catalogues only, without delaying the next provider attempt.
+      const selections = await Anime.findAll({
+        where: { malId: officialIds, isActive: true, themesHidden: false },
+        attributes: ['id','malId','titleF','source','isLocked','themesLocked','themesHidden','themes'],
+      })
+      for (const item of selections) {
+        const themes = officialThemes(item)
+        if (!themes.length || item.themes?.length) continue
+        const [saved] = await Anime.update({ themes }, { where: {
+          id: item.id, source: 'auto', isLocked: false, themesLocked: false,
+          themesHidden: false, isActive: true, malId: item.malId,
+          [Op.and]: where(fn('JSON_LENGTH', col('themes')), 0),
+        } })
+        result.themes += saved
+      }
       const cutoff = new Date(Date.now() - 7 * 86400000)
       const pending = await Anime.findAll({
         where: {

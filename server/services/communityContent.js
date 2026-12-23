@@ -117,17 +117,25 @@ module.exports = {
   validateAnswers,
 }
 
-// Links published by ONE PIECE Official, Elbaph arc, April 2026.
+// Editorial fallback for provider outages. These links go to the distributors.
+const official = new Map([
+  [21, [
+    ['OP','Luminous','AiNA THE END','X48ZNGHBa8A','ONE PIECE Official'],
+    ['ED','Future','36km/h','Qx-XXzEUm-8','ONE PIECE Official'],
+  ]],
+  [60636, [
+    ['OP','I-BULL','jo0ji','3b00HiT4B04','VIZ'],
+    ['ED','RASEN','9Lana','3AljQAapii4','VIZ'],
+  ]],
+])
 function officialThemes(anime) {
-  if (anime.malId !== 21 || anime.source !== 'auto' || anime.isLocked || anime.themesLocked) return []
-  return [
-    ['OP','Luminous','AiNA THE END','X48ZNGHBa8A'],
-    ['ED','Future','36km/h','Qx-XXzEUm-8'],
-  ].map(([kind,title,artist,videoId])=>({
+  if (anime.source !== 'auto' || anime.isLocked || anime.themesLocked || anime.themesHidden) return []
+  return (official.get(anime.malId) || []).map(([kind,title,artist,videoId,provider])=>({
     id: anime.id + '-official-' + videoId, kind, title, artist, videoId,
-    animeTitle: anime.titleF, provider: 'ONE PIECE Official',
+    animeTitle: anime.titleF, provider,
     url: 'https://www.youtube.com/watch?v=' + videoId,
-    source: 'https://one-piece.com/news/78689/index.html',
+    source: 'https://www.youtube.com/watch?v=' + videoId,
   }))
 }
 module.exports.officialThemes = officialThemes
+module.exports.officialIds = [...official.keys()]

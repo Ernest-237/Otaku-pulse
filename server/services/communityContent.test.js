@@ -77,3 +77,13 @@ test('score validation rejects duplicated questions, oversized submissions and i
     assert.equal(validateAnswers(input), false)
   }
 })
+
+test('official fallback respects manual, locked and hidden titles', () => {
+  const { officialThemes, officialIds } = require('./communityContent')
+  for (const malId of officialIds) {
+    const anime = {malId,source:'auto'}
+    assert.deepEqual(officialThemes(anime).map(t=>t.kind),['OP','ED'])
+    for (const change of [{source:'manual'},{themesHidden:true},{isLocked:true},{themesLocked:true}])
+      assert.deepEqual(officialThemes({...anime,...change}),[])
+  }
+})

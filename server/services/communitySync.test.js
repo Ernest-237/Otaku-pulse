@@ -68,8 +68,8 @@ test('sync stops on provider rate limit and guards reads and writes against manu
   const result = await f.run()
   assert.equal(result.errors.length, 1)
   assert.equal(f.writes.filter(w => w.values.themesAttemptedAt).length, 1)
-  assert.equal(f.queries[1].where.source, 'auto')
-  assert.equal(f.queries[1].where.isLocked, false)
+  assert.equal(f.queries.find(q => q.where.source).where.source, 'auto')
+  assert.equal(f.queries.find(q => q.where.source).where.isLocked, false)
   assert.equal(f.writes[0].query.where.isLocked, false)
 })
 
