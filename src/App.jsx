@@ -1,3 +1,4 @@
+import {ContestInvite} from './pages/Contest'
 import Noel from './components/Noel'
 // src/App.jsx — Toutes les routes + Manga Platform complète
 //
@@ -70,12 +71,14 @@ export default function App() {
     <MusicProvider>
     <Music />
     <Noel />
+    {<ContestInvite />}
     <PolicyGate />
     {/* Un seul Suspense englobe toutes les routes : pendant qu'un morceau se
         télécharge, l'utilisateur voit le loader existant du site plutôt qu'un
         écran blanc. */}
     <Suspense fallback={<PageLoader />}>
     <Routes>
+      {<Route path="/concours" element={<Navigate replace to="/fandom?tab=concours" />} />}
       {/* Pages publiques */}
       <Route path="/"            element={<Home />} />
       <Route path="/boutique"    element={<BoutiquePage />} />

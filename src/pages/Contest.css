@@ -1,0 +1,442 @@
+.opJam {
+  --ink: #153f34;
+  --paper: #fffbef;
+  color: var(--ink);
+  line-height: 1.5;
+  font-size: 16px;
+}
+.jamPage {
+  background: #faf6eb;
+  padding: 18px 0;
+  max-width: 1100px;
+  margin: auto;
+  background: transparent;
+  min-height: 100vh;
+}
+.opJam :is(button, .jamBtn) {
+  background: var(--ink);
+  color: white;
+  border: 2px solid transparent;
+  border-radius: 14px;
+  display: inline-flex;
+  justify-content: center;
+  gap: 8px;
+  align-items: center;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  padding: 11px 18px;
+  transition: box-shadow 0.18s;
+}
+.opJam button:hover,
+.opJam .jamBtn:hover {
+  box-shadow: 0 3px 0 #eb8c62;
+}
+.opJam button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.opJam :is(h1, h2, h3, p) {
+  margin: 12px 0;
+  color: inherit;
+}
+.opJam :is(h1, h2) {
+  font-family: Georgia, serif;
+  line-height: 1.06;
+  letter-spacing: -0.045em;
+}
+.opJam h1 {
+  font-size: clamp(46px, 6.6vw, 94px);
+}
+.opJam h2 {
+  font-size: clamp(28px, 3.6vw, 42px);
+}
+.opJam em {
+  color: #ffd171;
+}
+.opJam small,
+.jamHero strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: 0.065em;
+}
+.jamHero {
+  display: flex;
+  position: relative;
+  align-items: center;
+  background:
+    radial-gradient(circle, #ffffff12 1.1px, transparent 1.4px) 0 0/10px 10px,
+    #123f33;
+  border-radius: 34px 34px 0 0;
+  padding: 26px 4%;
+  color: #fff9e9;
+  overflow: hidden;
+}
+.jamHero small,
+.jamInvite small {
+  color: #ffb49a;
+}
+.jamHero p {
+  max-width: 510px;
+  font-size: 18px;
+}
+.jamHero strong {
+  margin-top: 23px;
+  letter-spacing: 0;
+  font-size: 15px;
+}
+.pulseArt {
+  width: 35%;
+  margin-left: auto;
+  flex-shrink: 0;
+  filter: drop-shadow(0 7px 0 #05271e66);
+}
+.jamDemo {
+  background: #f7dba7;
+  padding: 9px;
+  border-radius: 0 0 22px 22px;
+  font-weight: bold;
+  text-align: center;
+  font-size: 13px;
+}
+.jamCats,
+.jamGrid,
+.jamSplit,
+.jamModes {
+  display: grid;
+  gap: 16px;
+  margin: 22px 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.jamGrid,
+.jamModes {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.jamSplit {
+  grid-template-columns: 1.3fr 1fr;
+}
+.opJam .jamCats button,
+.opJam .jamModes button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  color: var(--ink);
+  background: var(--tone, #fffaf1);
+  padding: 18px;
+  border-radius: 22px;
+  position: relative;
+  font-size: 14px;
+  text-align: left;
+}
+.jamCats b,
+.jamModes b {
+  font-size: 24px;
+  letter-spacing: -0.04em;
+}
+.jamCats small {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+.jamCats svg {
+  margin-bottom: 8px;
+}
+.opJam :is(.jamCats, .jamModes) button[aria-pressed='true'] {
+  border-color: var(--ink);
+  box-shadow: 0 4px var(--ink);
+}
+.jamCats [aria-pressed='true']:after {
+  content: '✓';
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  color: white;
+  background: var(--ink);
+  width: 24px;
+  text-align: center;
+  border-radius: 50%;
+}
+.jamTabs,
+.jamLogin {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+  align-items: center;
+}
+.jamTabs {
+  border-bottom: 1px solid #153f3433;
+  padding: 6px 0 12px;
+}
+.jamTabs button,
+.jamLogin button {
+  font-size: 14px;
+  border-radius: 40px;
+}
+.jamTabs button[aria-pressed='false'],
+.jamLogin button {
+  background: transparent;
+  color: var(--ink);
+}
+.jamLogin button {
+  border: 1px solid #aac4b6;
+  padding: 6px 15px;
+}
+.opJam article,
+.opJam details {
+  padding: 26px;
+  background: white;
+  border: 1px solid #153f3422;
+  border-radius: 24px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.opJam details {
+  margin-top: 15px;
+  padding: 14px;
+}
+.opJam summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.opJam a {
+  color: inherit;
+  text-decoration: underline;
+}
+.opJam .jamPrizes {
+  background: #e1eedc;
+}
+.jamPrizes div {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  border-bottom: 1px dashed #819689;
+  padding: 9px 0;
+  font-weight: bold;
+}
+.jamPrizes div b {
+  font: italic bold 30px Georgia;
+}
+.jamInfo {
+  font-size: 14px;
+  margin-top: 22px;
+}
+.opJam form:not(.jamGrid),
+.opJam fieldset {
+  display: grid;
+  gap: 14px;
+  margin-top: 16px;
+  min-width: 0;
+}
+.opJam input:not([type='radio'], [type='checkbox']) {
+  display: block;
+  margin-top: 6px;
+  padding: 12px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #a4bcac;
+  border-radius: 10px;
+  font: inherit;
+  color: var(--ink);
+  background: white;
+}
+.opJam :is(img, audio, video) {
+  width: 100%;
+  max-height: 380px;
+  object-fit: contain;
+  border-radius: 16px;
+  margin: 15px 0;
+}
+.opJam .jamMsg {
+  position: fixed;
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9999;
+  max-width: 95vw;
+}
+.opJam.jamInvite {
+  position: fixed;
+  z-index: 990;
+  bottom: max(22px, env(safe-area-inset-bottom));
+  left: 18px;
+  width: min(345px, calc(100vw - 36px));
+  background: #153f34;
+  color: #fffaf0;
+  border-radius: 22px;
+  box-shadow: 0 8px 30px #082e2738;
+}
+.jamInvite a {
+  display: flex;
+  text-decoration: none;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 38px 14px 10px;
+  font-size: 12px;
+}
+.jamInvite .pulseArt {
+  width: 32%;
+  margin: 0;
+}
+.jamInvite b {
+  display: block;
+  font: bold italic 24px Georgia;
+  margin: 4px 0;
+}
+.jamInvite small {
+  font-size: 10px;
+}
+.jamInvite .jamX {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 40px;
+  height: 40px;
+  padding: 4px;
+  background: transparent;
+}
+@media (max-width: 760px) {
+  .jamPage {
+    padding: 10px 0;
+  }
+  .jamHero {
+    padding: 22px 17px;
+    border-radius: 22px 22px 0 0;
+  }
+  .jamHero h1 {
+    max-width: 62%;
+    font-size: clamp(38px, 10vw, 58px);
+  }
+  .jamHero em {
+    display: block;
+  }
+  .jamHero .pulseArt {
+    position: absolute;
+    width: 40%;
+    right: 1%;
+    top: 42px;
+  }
+  .jamHero p {
+    font-size: 15px;
+  }
+  .jamHero strong {
+    font-size: 12px;
+    margin-top: 12px;
+  }
+  .jamHero small,
+  .jamDemo {
+    font-size: 11px;
+  }
+  .jamCats {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .jamGrid,
+  .jamSplit {
+    grid-template-columns: 1fr;
+  }
+  .opJam .jamCats button,
+  .opJam .jamModes button {
+    padding: 12px;
+    font-size: 12px;
+  }
+  .jamModes {
+    gap: 7px;
+  }
+  .jamModes b {
+    font-size: 16px;
+  }
+  .jamCats b {
+    font-size: 21px;
+  }
+  .jamCats small {
+    font-size: 10px;
+  }
+  .jamTabs button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .jamTabs {
+    gap: 0;
+  }
+  .opJam article {
+    padding: 16px;
+  }
+  .jamLogin b {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .opJam * {
+    transition: none !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .opJam.jamInvite {
+    bottom: 78px;
+  }
+  .jamHero strong svg {
+    flex-shrink: 0;
+  }
+  .jamHero strong {
+    max-width: 245px;
+  }
+}
+
+.jamVoice,
+.jamCount {
+  padding: 16px;
+  background: #eff6ed;
+  border-radius: 16px;
+  margin: 12px 0;
+}
+.jamCount {
+  display: grid;
+  gap: 4px;
+}
+.jamCount span {
+  font-size: 14px;
+}
+.jamSwitch {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.jamSwitch button[aria-pressed='false'] {
+  background: #fff1d6;
+  color: var(--ink);
+}
+.jamRank {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 48px 1fr auto;
+  gap: 12px;
+  border-top: 1px dashed #91a593;
+  padding: 16px 0;
+}
+.jamRank b:first-child {
+  background: #ffdc80;
+  border-radius: 10px;
+  padding: 6px;
+  text-align: center;
+}
+.jamVoice button {
+  margin-bottom: 6px;
+}
+.opJam fieldset {
+  border: 1px solid #91a593;
+  border-radius: 16px;
+  padding: 12px;
+}
+.opJam legend {
+  font-weight: bold;
+}
+.opJam form > *,
+.jamGrid > * {
+  min-width: 0;
+}

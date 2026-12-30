@@ -1,3 +1,4 @@
+import Contest from '../Contest'
 import OtakuMark from '../../components/ui/OtakuMark'
 import MediaImage from '../../components/ui/MediaImage'
 // src/pages/Fandom/index.jsx — FANDOM (titraille/activités admin-gérées)
@@ -39,8 +40,9 @@ export default function FandomPage() {
   const { lang } = useLang()
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const tab = ['cosplay', 'quiz', 'ranking'].includes(params.get('tab')) ? params.get('tab') : 'quiz'
-  const setTab = value => setParams({ tab: value }, { replace: true })
+  const tab = ['concours', 'cosplay', 'quiz', 'ranking'].includes(params.get('tab')) ? params.get('tab') : 'quiz'
+  const setTab = value => setParams({ tab: value })
+  useEffect(() => { if (tab === 'concours') window.scrollTo(0, 0) }, [tab])
   const [config, setConfig] = useState(null)
   const [activities, setActivities] = useState([])
 
@@ -65,7 +67,7 @@ export default function FandomPage() {
     <div className={styles.page}>
       <Navbar />
 
-      {/* HERO */}
+      {tab !== 'concours' && <>
       <section className={styles.hero}>
         <div className={styles.heroGlow} />
         <div className="container">
@@ -108,10 +110,13 @@ export default function FandomPage() {
         </div>
       )}
 
+      </>}
       {/* TABS */}
       <div className={styles.tabsBar}>
         <div className="container">
           <div className={styles.tabsInner}>
+            {<button className={styles.tabBtn + (tab === 'concours' ? ' ' + styles.tabActive : '')}
+              onClick={() => setTab('concours')}><Sparkles size={16} /> Concours</button>}
             <button className={`${styles.tabBtn} ${tab === 'cosplay' ? styles.tabActive : ''}`}
               onClick={() => setTab('cosplay')}><Camera size={16} /> Cosplay</button>
             <button className={`${styles.tabBtn} ${tab === 'quiz' ? styles.tabActive : ''}`}
@@ -123,6 +128,7 @@ export default function FandomPage() {
       </div>
 
       <div className="container">
+        {tab === 'concours' && <Contest />}
         {tab === 'cosplay' && <CosplayTab isLoggedIn={isLoggedIn} user={user} toast={toast} />}
         {tab === 'quiz'    && <QuizExperience isLoggedIn={isLoggedIn} toast={toast} />}
         {tab === 'ranking' && <RankingTab />}

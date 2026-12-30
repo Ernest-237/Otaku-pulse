@@ -184,3 +184,5 @@
   .rankGrid { grid-template-columns: 1fr; }
   .tabBtn { padding: .85rem 1rem; font-size: .85rem; }
 }
+
+@media(max-width:560px){.tabsInner:has(>button:nth-child(4)) .tabBtn{padding:12px 6px;flex:1;justify-content:center;font-size:12px;gap:3px}.tabsInner:has(>button:nth-child(4)) .tabBtn svg{display:none}}
