@@ -131,7 +131,7 @@ export default function Navbar() {
     try {
       const u = await loginWithGoogle(credential)
       closeAuthModal()
-      if (['admin','superadmin'].includes(u?.role)) navigate('/admin')
+      if (!window.location.pathname.startsWith('/fandom') && ['admin','superadmin'].includes(u?.role)) navigate('/admin')
     } catch (err) {
       setAuthError(err.message || 'Connexion Google impossible.')
     } finally {
@@ -147,7 +147,7 @@ export default function Navbar() {
       const u = await login(fd.get('email'), fd.get('password'))
       closeAuthModal()
       toast.success(`Bienvenue ${u.pseudo} 🍥`)
-      if (['admin','superadmin'].includes(u.role)) setTimeout(() => navigate('/admin'), 600)
+      if (!window.location.pathname.startsWith('/fandom') && ['admin','superadmin'].includes(u.role)) setTimeout(() => navigate('/admin'), 600)
     } catch(err) { setAuthError(err.message) }
     finally { setLoginLoading(false) }
   }

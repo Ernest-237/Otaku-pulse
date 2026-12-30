@@ -440,3 +440,111 @@
 .jamGrid > * {
   min-width: 0;
 }
+
+.jamAccess,
+.jamPills {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 18px 0;
+}
+.jamAccess a,
+.jamAccess button,
+.jamLog button {
+  display: inline-flex;
+  border-radius: 14px;
+  padding: 12px 17px;
+  background: #174839;
+  color: white;
+  font-weight: 700;
+  text-decoration: none;
+  justify-content: center;
+}
+.jamAccess a:nth-child(2) {
+  background: #ffcb65;
+  color: #153f34;
+}
+.jamAccess a:last-child:not(:nth-child(2)) {
+  color: #174839;
+  background: #e2edde;
+}
+.jamSteps ol {
+  padding-left: 24px;
+  list-style: decimal;
+}
+.jamSteps li,
+.jamRules p {
+  margin-bottom: 14px;
+}
+.jamRules h3 {
+  margin-top: 22px;
+}
+.jamConsent,
+.jamPills span {
+  padding: 12px;
+  background: #eef5ec;
+  border-radius: 12px;
+  display: block;
+}
+.jamConsent input {
+  width: 19px;
+  height: 19px;
+  vertical-align: middle;
+}
+.opJam select {
+  background: white;
+  border: 1px solid #98ada5;
+  padding: 12px;
+  border-radius: 12px;
+  color: inherit;
+  max-width: 100%;
+}
+.jamLog {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid #d9e2dc;
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.jamLog button {
+  padding: 5px 10px;
+}
+.opJam [id] {
+  scroll-margin-top: 144px;
+}
+.opJam .jamSelected {
+  outline: 3px solid #e6ad37;
+}
+.opJam[aria-busy='true'] form button {
+  pointer-events: none;
+  opacity: 0.6;
+}
+.opJam details > a {
+  display: inline-block;
+  padding: 12px 4px;
+  font-weight: bold;
+}
+@media (max-width: 650px) {
+  .jamAccess > * {
+    flex: 1 1 45%;
+    font-size: 14px;
+    text-align: center;
+  }
+  .jamAccess a {
+    padding: 12px 8px;
+  }
+  .jamAccess {
+    gap: 6px;
+  }
+  .jamHero {
+    padding: 15px;
+  }
+  .jamTabs {
+    gap: 3px;
+  }
+  .jamSteps button {
+    margin-bottom: 10px;
+  }
+}

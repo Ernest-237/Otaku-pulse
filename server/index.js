@@ -91,7 +91,7 @@ app.use('/api/soundtracks', require('./routes/soundtracks'))
 
 // Health
 app.get('/api/health', (req, res) => {
-  res.json({ status:'OK', version:'2.2.0', db:dbStatus, env:process.env.NODE_ENV })
+  res.json({ status:'OK', version:'2.3.0', db:dbStatus, env:process.env.NODE_ENV })
 })
 
 

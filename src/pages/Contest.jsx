@@ -1,3 +1,14 @@
+import {proofLinks} from './contestProof.mjs'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useRef } from 'react'
+import {
+  path as contestUrl,
+  track,
+  Copy,
+  Consent,
+  Rules,
+  Metrics,
+} from './ContestTools'
 import Voice from './Voice.jsx'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
@@ -93,8 +104,10 @@ export function ContestInvite() {
           active &&
           ['waiting', 'entries'].includes(d.phase) &&
           !localStorage.getItem(dismissedKey)
-        )
+        ) {
           setVisible(period(d.settings))
+          track('accueil')
+        }
       } catch {}
     }, 1800)
     return () => {
@@ -117,7 +130,13 @@ export function ContestInvite() {
   if (!visible || pathname !== '/') return null
   return (
     <aside className="opJam jamInvite" aria-label="Invitation Fandom">
-      <Link to="/fandom?tab=concours" onClick={dismiss}>
+      <Link
+        to="/fandom?tab=concours"
+        onClick={() => {
+          track('invitation')
+          dismiss()
+        }}
+      >
         <Badge />
         <span>
           <small>FANDOM • CONCOURS</small>
@@ -242,9 +261,19 @@ function Media({ row }) {
   return row.mime.startsWith('image') ? (
     <img loading="lazy" src={src} alt={row.alias} />
   ) : row.mime.startsWith('video') ? (
-    <video controls preload="metadata" src={src} />
+    <video
+      onPlay={() => track('lecture', row.category)}
+      controls
+      preload="metadata"
+      src={src}
+    />
   ) : (
-    <audio controls preload="none" src={src} />
+    <audio
+      onPlay={() => track('lecture', row.category)}
+      controls
+      preload="none"
+      src={src}
+    />
   )
 }
 function Contribution({ row, desk, post, error }) {
@@ -306,6 +335,7 @@ function Contribution({ row, desk, post, error }) {
           set(false)
         }
         reader.onerror = () => {
+          track('erreur-fichier', row.category)
           error('Fichier illisible.')
           set(false)
         }
@@ -387,11 +417,13 @@ function VoteCount({ row }) {
     </div>
   )
 }
-function Boost({ row, post }) {
+function Boost({ row, post, version }) {
   const [count, change] = useState(1)
   return (
     <details>
-      <summary>Booster les votes</summary>
+      <summary onClick={() => track('boost-ouvert', row.category)}>
+        Booster les votes
+      </summary>
       <p>
         100 F CFA pour 4 votes payants. Le compteur augmente uniquement après
         vérification manuelle.
@@ -399,9 +431,13 @@ function Boost({ row, post }) {
       <form
         onSubmit={(ev) => {
           ev.preventDefault()
-          post('/' + row.id + '/boost', { packs: Number(count) })
+          post('/' + row.id + '/boost', {
+            packs: Number(count),
+            accepted: ev.currentTarget.elements.consent.checked,
+          })
         }}
       >
+        <Consent version={version} />
         <label>
           Nombre de lots
           <input
@@ -433,7 +469,7 @@ function Orders({ desk, post, admin }) {
       <h3>Boosts</h3>
       <div className="jamGrid">
         {orders.map((b) => (
-          <article key={b.id}>
+          <article key={b.id} id={'jam-' + b.id}>
             <small>{b.reference}</small>
             <h3>
               {b.alias} · {b.category}
@@ -444,9 +480,11 @@ function Orders({ desk, post, admin }) {
             <b>
               {b.paidAt
                 ? 'Crédité après validation'
-                : 'En attente de validation'}
+                : b.review?.status || 'En attente de validation'}
             </b>
-            {b.mine && !b.paidAt && <Proof row={b} contact={desk.contact} />}
+            {b.mine && !b.paidAt && (
+              <Proof row={b} contact={desk.contact} post={post} />
+            )}
             {admin && !b.paidAt && !b.mine && (
               <Manage row={{ ...b, boost: true }} post={post} />
             )}
@@ -456,28 +494,45 @@ function Orders({ desk, post, admin }) {
     </>
   )
 }
-function Proof({ row, contact }) {
-  const msg = encodeURIComponent(
-    'Bonjour OtakuPulse, justificatif pour ' +
-      row.reference +
-      ' • ' +
-      row.category +
-      ' • ' +
-      row.amount +
-      ' F CFA.',
-  )
+function Proof({ row, contact, post }) {
+  if (!contact) return null
+  const details = [
+    row.reference,
+    row.category,
+    row.amount + ' F CFA',
+    contact.instructions,
+  ].join(' • ')
+  const links=proofLinks(row,contact)
   return (
     <details>
-      <summary>Justificatif privé</summary>
+      <summary>Paiement · Envoyer mon justificatif en privé</summary>
+      <h3>
+        {row.amount} F CFA · {row.reference}
+      </h3>
+      {row.review?.status === 'rejeté' && (
+        <div role="alert">
+          <b>Rejet · {row.review.reason}</b>
+          <p>
+            Ne paie pas deux fois. Contacte l’équipe pour corriger ton
+            justificatif puis demande un réexamen.
+          </p>
+          <button onClick={() => post('/' + row.id + '/retry', {})}>
+            Demander un réexamen
+          </button>
+        </div>
+      )}
+      <p>Destinataire · OtakuPulse</p>
+      <Copy value={details} cat={row.category} />
       <p>
         {contact.instructions || 'Coordonnées de règlement à confirmer.'}{' '}
         {demo
           ? 'Simulation uniquement. Ne paie rien et n’envoie aucun message.'
           : 'Après le dépôt, joins toi-même la capture en privé par WhatsApp ou courriel. Ne la publie jamais dans la galerie.'}
       </p>
-      {contact.whatsapp && (
+      {links.whatsapp && (
         <a
-          href={'https://wa.me/' + contact.whatsapp + '?text=' + msg}
+          onClick={() => track('whatsapp', row.category)}
+          href={links.whatsapp}
           target="_blank"
           rel="noreferrer"
         >
@@ -485,16 +540,10 @@ function Proof({ row, contact }) {
         </a>
       )}
       　
-      {contact.email && (
+      {links.email && (
         <a
-          href={
-            'mailto:' +
-            contact.email +
-            '?subject=' +
-            row.reference +
-            '&body=' +
-            msg
-          }
+          onClick={() => track('courriel', row.category)}
+          href={links.email}
         >
           Courriel ↗
         </a>
@@ -505,36 +554,64 @@ function Proof({ row, contact }) {
 function Manage({ row: r, post }) {
   const action = (op, data) => post('/' + r.id + '/' + op, data)
   if (r.mine) return null
+  if (!r.paidAt && r.review?.status === 'rejeté')
+    return <p>En attente de correction · {r.review.reason}</p>
   if (!r.paidAt)
     return (
-      <form
-        onSubmit={(e) => {
-          e.preventDefault()
-          const data = new FormData(e.currentTarget)
-          action(r.boost ? 'confirm-boost' : 'pay', {
-            reference: data.get('ref'),
-            amount: Number(data.get('amount')),
-            checked: true,
-          })
-        }}
-      >
-        <input
-          name="ref"
-          placeholder="Référence de transaction unique"
-          required
-          pattern="[a-zA-Z0-9_\-]{4,100}"
-        />
-        <input
-          name="amount"
-          type="number"
-          required
-          placeholder="Montant reçu"
-        />
-        <label>
-          <input type="checkbox" required /> Transaction vérifiée
-        </label>
-        <button>Valider le paiement</button>
-      </form>
+      <>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const data = new FormData(e.currentTarget)
+            action(r.boost ? 'confirm-boost' : 'pay', {
+              reference: data.get('ref'),
+              amount: Number(data.get('amount')),
+              checked: true,
+            })
+          }}
+        >
+          <input
+            name="ref"
+            placeholder="Référence de transaction unique"
+            required
+            pattern="[a-zA-Z0-9_\-]{4,100}"
+          />
+          <input
+            name="amount"
+            type="number"
+            required
+            placeholder="Montant reçu"
+          />
+          <label>
+            <input type="checkbox" required /> Transaction vérifiée
+          </label>
+          <button>Valider le paiement</button>
+        </form>
+        <details>
+          <summary>Rejeter la demande</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (confirm('Rejeter cette demande de paiement ?'))
+                action('reject', {
+                  reason: e.currentTarget.elements.reason.value,
+                })
+            }}
+          >
+            <select name="reason">
+              {[
+                'Montant incorrect',
+                'Transaction introuvable',
+                'Référence déjà utilisée',
+                'Justificatif illisible',
+              ].map((x) => (
+                <option key={x}>{x}</option>
+              ))}
+            </select>
+            <button>Confirmer le rejet</button>
+          </form>
+        </details>
+      </>
     )
   if (!r.mime && r.score == null) return null
   return r.state === 'hidden' ? (
@@ -565,9 +642,41 @@ function Manage({ row: r, post }) {
                   ' ?',
               )
             )
-              action('place', { place, confirm: true })
+              action('place', {
+                place,
+                confirm: true,
+                decision: e.currentTarget.elements.decision?.value,
+                reviewed: e.currentTarget.elements.reviewed?.checked,
+              })
           }}
         >
+          {r.rankInfo && (
+            <>
+              <b>
+                Plage admissible · {r.rankInfo.start} à {r.rankInfo.end}
+              </b>
+              {r.rankInfo.start !== r.rankInfo.end && (
+                <>
+                  <p>
+                    {r.category === 'Quiz'
+                      ? 'Organise une manche manuelle avec les mêmes questions pour les ex æquo. Si nécessaire, documente l’arbitrage final.'
+                      : 'Égalité de votes et de soutiens gratuits. Documente le jury, l’originalité, la maîtrise et le thème éventuel.'}
+                  </p>
+                  <input
+                    name="decision"
+                    minLength={20}
+                    maxLength={250}
+                    placeholder="Compte rendu privé"
+                    required
+                  />
+                  <label>
+                    <input type="checkbox" required name="reviewed" /> Départage
+                    réalisé et documenté
+                  </label>
+                </>
+              )}
+            </>
+          )}
           <input
             name="rank"
             placeholder="Rang dans la catégorie"
@@ -583,16 +692,51 @@ function Manage({ row: r, post }) {
 }
 export default function Contest() {
   const { user, login, logout } = useAuth()
+  const [query] = useSearchParams(),
+    navigate = useNavigate()
+  const views = {
+    galerie: 'Galerie',
+    publier: 'Participer',
+    reglement: 'Règlement',
+    espace: 'Mon espace',
+    gestion: 'Gestion',
+    podiums: 'Podiums',
+  }
+  const tab = Object.hasOwn(views, query.get('vue'))
+    ? views[query.get('vue')]
+    : 'Participer'
+  const cat = cats.some((c) => c[0] === query.get('categorie'))
+    ? query.get('categorie')
+    : 'Chant'
+  const selected = query.get('creation')
+  const go = (name, c = cat, id = '') =>
+    navigate(
+      contestUrl(
+        Object.keys(views).find((k) => views[k] === name),
+        c,
+        id,
+      ),
+    )
+  const choose = (name) => {
+    track('categorie', name)
+    go(tab, name)
+  }
+  const loginHere = () => {
+    track('connexion', cat)
+    window.dispatchEvent(new CustomEvent('op:login'))
+  }
+  const sending = useRef(false),
+    dirty = useRef(false)
+  const [busy, lock] = useState(false)
   const [data, set] = useState(null),
-    [desk, setDesk] = useState({}),
-    [cat, choose] = useState('Chant'),
-    [tab, go] = useState('Participer'),
+    [privateDesk, setDesk] = useState({}),
     [group, setGroup] = useState(false),
     [msg, error] = useState('')
   useEffect(() => {
     const t = setTimeout(() => error(''), 4800)
     return () => clearTimeout(t)
   }, [msg])
+  const desk = privateDesk.account === user?.id ? privateDesk : {}
   const [rev, reload] = useState(0)
   useEffect(() => {
     if (demo || !data?.settings) return
@@ -606,7 +750,6 @@ export default function Contest() {
   }, [data?.phase])
   useEffect(() => {
     let live = true
-    setDesk({})
     Promise.all([
       request('GET', base, null, false),
       user ? request('GET', base + '/desk') : {},
@@ -614,7 +757,7 @@ export default function Contest() {
       .then(([d, w]) => {
         if (live) {
           set(d)
-          setDesk({ ...w, types: d.types })
+          setDesk({ ...w, types: d.types, account: user?.id })
         }
       })
       .catch((e) => {
@@ -624,17 +767,77 @@ export default function Contest() {
       live = false
     }
   }, [user?.id, rev])
+  useEffect(() => {
+    const name = {
+      Participer: 'publier',
+      Galerie: 'galerie',
+      Règlement: 'reglement',
+      'Mon espace': 'espace',
+    }[tab]
+    if (name) track(name, cat)
+    if (selected) track('consulter', cat)
+    const abandon = () => {
+      if (dirty.current) {
+        dirty.current = false
+        track('abandon-formulaire', cat)
+      }
+    }
+    window.addEventListener('pagehide', abandon)
+    return () => {
+      window.removeEventListener('pagehide', abandon)
+      abandon()
+    }
+  }, [cat, tab, selected])
+  useEffect(() => {
+    if (!data || !query.has('vue')) return
+    const id = selected ? 'jam-' + selected : 'jamContent'
+    const frame = requestAnimationFrame(() => {
+      const el =
+        document.getElementById(id) || document.getElementById('jamContent')
+      el?.scrollIntoView({ block: 'start' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [tab, cat, selected, !!data, user?.id, selected?data:null])
   async function post(path, body) {
+    if (sending.current) return
+    sending.current = true
+    lock(true)
+    if (['/enter', '/join'].includes(path) || path.endsWith('/boost'))
+      body.version = data.version
     try {
-      await request('POST', base + path, body)
+      const result = await request('POST', base + path, body)
+      dirty.current = false
       reload((v) => v + 1)
-      error('Enregistré.')
+      error(
+        path.endsWith('/submit')
+          ? 'Publication réussie. Voici ton lien public.'
+          : 'Enregistré.',
+      )
+      if (path.endsWith('/submit'))
+        go(
+          'Galerie',
+          members.find((r) => r.id === path.split('/')[1])?.category || cat,
+          path.split('/')[1],
+        )
       if (path.endsWith('/boost') || ['/join', '/enter'].includes(path))
-        go('Mon espace')
+        go('Mon espace', cat, result?.id)
     } catch (e) {
       error(e.message)
+    } finally {
+      sending.current = false
+      lock(false)
     }
   }
+  const [search, setSearch] = useState(''),
+    [filter, stateFilter] = useState('')
+  const dossiers = (desk.rows || []).filter(
+    (r) =>
+      (!filter || r.state === filter || r.review?.status === filter) &&
+      [r.reference, r.alias, r.category, ...r.members]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.toLowerCase()),
+  )
   const members = (desk.rows || []).filter((r) => r.mine)
   const entries = (data?.gallery || []).filter((r) => r.category === cat)
   const s = data?.settings,
@@ -642,13 +845,20 @@ export default function Contest() {
   const tabs = [
     'Participer',
     'Galerie',
+    'Règlement',
     'Podiums',
     'Mon espace',
     ...(desk.settings ? ['Gestion'] : []),
   ]
   return (
     <>
-      <main className="opJam jamPage">
+      <main
+        className="opJam jamPage"
+        aria-busy={busy}
+        onChangeCapture={(e) => {
+          if (e.target.form && tab !== 'Gestion') dirty.current = true
+        }}
+      >
         {msg && (
           <button className="jamMsg" role="status" onClick={() => error('')}>
             {msg} ×
@@ -687,7 +897,22 @@ export default function Contest() {
                     ? 'Inscriptions et votes ouverts jusqu’au 30 janvier à 23 h 59, heure du Cameroun'
                     : 'Inscriptions et votes terminés'}
             </div>
-            <div className="jamCats">
+            <nav className="jamAccess" aria-label="Accès au concours">
+              <Link
+                to={contestUrl('galerie', cat)}
+                onClick={() => track('consulter', cat)}
+              >
+                Galerie publique ↗
+              </Link>
+              <Link
+                to={contestUrl('publier', cat)}
+                onClick={() => track('depot', cat)}
+              >
+                Publier ma création ↗
+              </Link>
+              <Link to={contestUrl('reglement')}>Lire le règlement</Link>
+            </nav>
+            <div id="jamContent" className="jamCats">
               {cats.map(([name, Icon, short, format, color]) => (
                 <button
                   key={name}
@@ -696,7 +921,7 @@ export default function Contest() {
                   onClick={() => choose(name)}
                 >
                   <Icon size={27} />
-                  <b>{name}</b>
+                  <b>{name}</b>{tab==='Galerie'&&<small>{data.gallery.filter(r=>r.category===name).length} en ligne</small>}
                   <span>{short}</span>
                   <small>{format}</small>
                 </button>
@@ -744,6 +969,69 @@ export default function Contest() {
                 </div>
               )
             )}
+            {tab === 'Règlement' && (
+              <>
+                <Rules version={data.version} settings={s} />
+                <button onClick={() => go('Participer')}>
+                  Participer en {cat}
+                </button>
+              </>
+            )}
+            {tab === 'Gestion' && !desk.settings && (
+              <p>Accès réservé à l’administration.</p>
+            )}
+            {!user && ['Mon espace', 'Gestion', 'Galerie'].includes(tab) && (
+              <button onClick={loginHere}>
+                Connexion / Inscription ·{' '}
+                {tab === 'Galerie'
+                  ? 'Voter ou soutenir'
+                  : 'Accéder à mon espace'}
+              </button>
+            )}
+            {tab === 'Participer' && (
+              <article className="jamSteps">
+                <small>COMMENT PUBLIER • {cat}</small>
+                <h2>
+                  {cat === 'Quiz' ? 'Jouer au quiz' : 'Publier ma création'}
+                </h2>
+                <ol>
+                  <li>
+                    Connecte-toi ou crée ton compte, choisis ta discipline et
+                    accepte le règlement.
+                  </li>
+                  <li>
+                    Inscris-toi puis retrouve ta référence et les coordonnées de
+                    dépôt dans Mon espace. En groupe, attends que chaque membre
+                    ait rejoint avec son compte.
+                  </li>
+                  <li>
+                    Après vérification du paiement, ouvre Mon espace pour{' '}
+                    {cat === 'Quiz'
+                      ? 'répondre aux dix questions'
+                      : 'déposer ta création'}
+                    . La publication est immédiate après contrôle technique.
+                  </li>
+                </ol>
+                {!user ? (
+                  <button onClick={loginHere}>
+                    Connexion / Créer mon compte
+                  </button>
+                ) : (
+                  <button
+                    onClick={() =>
+                      go(
+                        'Mon espace',
+                        cat,
+                        members.find((m) => m.category === cat)?.id,
+                      )
+                    }
+                  >
+                    Mon dépôt et mes paiements ↗
+                  </button>
+                )}{' '}
+                <Link to={contestUrl('reglement', cat)}>Lire le règlement</Link>
+              </article>
+            )}
             {tab === 'Participer' && (
               <div className="jamSplit">
                 <article>
@@ -754,7 +1042,10 @@ export default function Contest() {
                       <button
                         key={v}
                         aria-pressed={group === !!i}
-                        onClick={() => setGroup(!!i)}
+                        onClick={() => {
+                          setGroup(!!i)
+                          track(i ? 'groupe' : 'solo', cat)
+                        }}
                       >
                         {v}
                         <b>{i ? '1 000' : '500'} F CFA</b>
@@ -793,6 +1084,7 @@ export default function Contest() {
                       onSubmit={(e) => {
                         e.preventDefault()
                         post('/enter', {
+                          accepted: e.currentTarget.elements.consent.checked,
                           category: cat,
                           groupMode: group,
                           alias: new FormData(e.currentTarget).get('alias'),
@@ -809,7 +1101,8 @@ export default function Contest() {
                           placeholder="Ton pseudo ou ton équipe"
                         />
                       </label>
-                      <button>S’inscrire en {cat} ↗</button>
+                      <Consent version={data.version} />
+                      <button disabled={busy}>S’inscrire en {cat} ↗</button>
                     </form>
                   )}
                   {user && open && (
@@ -819,6 +1112,7 @@ export default function Contest() {
                         onSubmit={(e) => {
                           e.preventDefault()
                           post('/join', {
+                            accepted: e.currentTarget.elements.consent.checked,
                             invite: new FormData(e.currentTarget)
                               .get('invite')
                               .trim(),
@@ -830,7 +1124,8 @@ export default function Contest() {
                           placeholder="Code privé de l’équipe"
                           required
                         />
-                        <button>Rejoindre</button>
+                        <Consent version={data.version} />
+                        <button disabled={busy}>Rejoindre</button>
                       </form>
                     </details>
                   )}
@@ -854,6 +1149,21 @@ export default function Contest() {
                 </article>
               </div>
             )}
+            {tab === 'Galerie' && (
+              <div className="jamAccess">
+                <Copy
+                  share
+                  cat={cat}
+                  value={
+                    location.origin + contestUrl('galerie', cat, selected || '')
+                  }
+                />
+                <Link to={contestUrl('publier', cat)}>Participer ↗</Link>
+                {selected && !entries.some((r) => r.id === selected) && (
+                  <p>Cette publication est indisponible.</p>
+                )}
+              </div>
+            )}
             {tab === 'Galerie' && cat === 'Quiz' && (
               <article>
                 <h2>Classement du quiz</h2>
@@ -866,7 +1176,7 @@ export default function Contest() {
                 {entries
                   .sort((a, b) => a.rank - b.rank)
                   .map((r) => (
-                    <div className="jamRank" key={r.id}>
+                    <div id={'jam-' + r.id} className="jamRank" key={r.id}>
                       <b>#{r.rank}</b>
                       <span>{r.alias}</span>
                       <b>{r.score} / 10</b>
@@ -882,13 +1192,30 @@ export default function Contest() {
                   pour ta propre participation.
                 </p>
                 {!entries.length && (
-                  <article>La scène attend sa première participation.</article>
+                  <article>
+                    Aucune création en {cat} pour le moment. Les dépôts sont
+                    ouverts du 10 au 30 janvier 2027.{' '}
+                    <Link to={contestUrl('publier', cat)}>
+                      Comment publier ma création ↗
+                    </Link>
+                  </article>
                 )}
                 <div className="jamGrid">
                   {entries.map((r) => (
-                    <article key={r.id}>
+                    <article
+                      key={r.id}
+                      id={'jam-' + r.id}
+                      className={selected === r.id ? 'jamSelected' : ''}
+                    >
                       <Media row={r} />
                       <h3>{r.alias}</h3>
+                      <Copy
+                        share
+                        cat={cat}
+                        value={
+                          location.origin + contestUrl('galerie', cat, r.id)
+                        }
+                      />
                       <VoteCount row={r} />
                       <button
                         disabled={
@@ -908,7 +1235,7 @@ export default function Contest() {
                             : 'Voter gratuitement'}
                       </button>
                       {user && data.canVote && !r.place && (
-                        <Boost row={r} post={post} />
+                        <Boost row={r} post={post} version={data.version} />
                       )}
                     </article>
                   ))}
@@ -969,7 +1296,51 @@ export default function Contest() {
               </div>
             )}
             {tab === 'Gestion' && desk.settings && (
-              <Settings settings={desk.settings} post={post} />
+              <>
+                <Metrics
+                  rev={rev}
+                  focus={(id) =>
+                    document
+                      .getElementById('jam-' + id)
+                      ?.scrollIntoView({ block: 'center' })
+                  }
+                />
+                <Settings settings={desk.settings} post={post} />
+                <article>
+                  <h3>Dossiers · {dossiers.length}</h3>
+                  <div className="jamGrid">
+                    <input
+                      aria-label="Dossier"
+                      placeholder="Nom, pseudo, discipline, référence"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                    />
+                    <select
+                      aria-label="État du dossier"
+                      value={filter}
+                      onChange={(e) => stateFilter(e.target.value)}
+                    >
+                      <option value="">Tous les dossiers</option>
+                      <option value="pending">Paiement en attente</option>
+                      <option>rejeté</option>
+                      <option>réexamen</option>
+                      <option value="ready">Dépôt attendu</option>
+                      <option value="approved">En galerie</option>
+                      <option value="hidden">Masqué</option>
+                    </select>
+                  </div>
+                  {
+                    dossiers.filter(
+                      (r) =>
+                        r.rankInfo &&
+                        r.rankInfo.start !== r.rankInfo.end &&
+                        !r.place,
+                    ).length
+                  }{' '}
+                  participations à départager. L’attribution définitive se fait
+                  après clôture.
+                </article>
+              </>
             )}
             {['Gestion', 'Mon espace'].includes(tab) && (
               <>
@@ -981,8 +1352,31 @@ export default function Contest() {
                   <p>Aucune inscription pour le moment.</p>
                 )}
                 <div className="jamGrid">
-                  {(tab === 'Gestion' ? desk.rows || [] : members).map((r) => (
-                    <article key={r.id}>
+                  {(tab === 'Gestion' ? dossiers : members).map((r) => (
+                    <article key={r.id} id={'jam-' + r.id}>
+                      {tab === 'Gestion' && (
+                        <details>
+                          <summary>Accords et suivi</summary>
+                          {r.accepted?.map((a) => (
+                            <p key={a.userId}>
+                              {a.version} ·{' '}
+                              {new Date(a.createdAt).toLocaleString('fr-FR', {
+                                timeZone: 'Africa/Douala',
+                              })}
+                            </p>
+                          ))}
+                          {r.review && (
+                            <p>
+                              {r.review.status} · {r.review.reason}
+                            </p>
+                          )}
+                        </details>
+                      )}
+                      {r.state === 'approved' && (
+                        <Link to={contestUrl('galerie', r.category, r.id)}>
+                          Voir ma publication ↗
+                        </Link>
+                      )}
                       <small>
                         {r.category} · {r.reference}
                       </small>
@@ -993,7 +1387,7 @@ export default function Contest() {
                       <b>
                         {
                           {
-                            pending: 'Paiement à valider',
+                            pending: r.review?.status || 'Paiement à valider',
                             ready: 'Paiement validé · À toi de jouer',
                             approved: 'En galerie',
                             hidden: 'Masqué',
@@ -1016,8 +1410,14 @@ export default function Contest() {
                           <code>{r.invite}</code>
                         </p>
                       )}
-                      {r.mine && open && !r.paidAt && (
-                        <Proof contact={desk.contact} row={r} />
+                      {r.mine && open && !r.paidAt && r.owner === user?.id && (
+                        <Proof contact={desk.contact} row={r} post={post} />
+                      )}
+                      {r.mine && !r.paidAt && r.owner !== user?.id && (
+                        <p>
+                          Le responsable de ton équipe gère le paiement unique
+                          du groupe.
+                        </p>
                       )}
                       {r.mine && r.state === 'ready' && open && (
                         <Contribution
@@ -1040,14 +1440,21 @@ export default function Contest() {
               </>
             )}
             <article className="jamInfo">
+              <p>
+                Suivi interne sur 90 jours · visiteurs agrégés, actions des
+                comptes et clics de contact.{' '}
+                <Link to={contestUrl('reglement', cat)}>
+                  Confidentialité et règlement
+                </Link>
+              </p>
               <h3>Bon à savoir</h3>OtakuPulse contacte les gagnants en privé,
               organise la remise des gains et livre les tee-shirts dans toutes
               les régions du Cameroun. Ne publie ni adresse ni justificatif dans
               la galerie.
               <p>
-                {['rules', 'ties', 'sharing']
-                  .map((k) => labels[k] + ' · ' + (s[k] || 'à confirmer'))
-                  .join('　/　')}
+                <Link to={contestUrl('reglement', cat)}>
+                  Classement, départage et partage des gains
+                </Link>
                 　/　Fin des votes · 30 janvier 2027 à 23 h 59, heure du
                 Cameroun
               </p>

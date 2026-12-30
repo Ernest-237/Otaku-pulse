@@ -116,8 +116,26 @@ const {
   livePhase,
   canVote,
 } = require('../services/contestWindow')
+const support = require('../services/contestSupport')
+const { Review } = support
+async function signed(e, tx) {
+  const ids = (await Member.findAll({ ...tx, where: { entryId: e.id } })).map(
+    (m) => m.userId,
+  )
+  await support.verify(e.id, ids, tx)
+}
+async function payable(id, tx) {
+  check(
+    (await Review.findByPk(id, tx))?.status !== 'rejeté',
+    'Demande rejetée. Demande un réexamen.',
+    409,
+  )
+}
 function handle(fn) {
   return async (req, res) => {
+    const action =
+      req.method === 'POST' ? req.route.path.split('/').pop() : null
+    let cat = req.body?.category
     try {
       const output = await db.transaction(async (transaction) => {
         const tx = { transaction }
@@ -125,7 +143,7 @@ function handle(fn) {
         const s = preview
           ? settings.data
           : { ...settings.data, ...dates, ...payment }
-        return fn({
+        const result = await fn({
           u: req.user,
           b: req.body || {},
           id: req.params.id,
@@ -136,9 +154,39 @@ function handle(fn) {
             ? phase(s, Date.parse(process.env.CONTEST_NOW) || Date.now())
             : livePhase(),
         })
+        if (action) {
+          const id = result?.id || req.params.id
+          const boost = id && (await Boost.findByPk(id, tx))
+          const subject =
+            id &&
+            (await Entry.findByPk(boost?.entryId || id, {
+              ...tx,
+              attributes: ['category', 'owner'],
+            }))
+          cat = subject?.category || cat
+          await support.record(req.user.id, action, cat, 'succès', id, tx)
+          const recipient = boost?.userId || subject?.owner
+          if (
+            recipient &&
+            ['pay', 'confirm-boost', 'reject', 'moderate', 'place'].includes(
+              action,
+            )
+          )
+            await support.record(
+              recipient,
+              action,
+              cat,
+              action === 'reject' ? 'rejeté' : 'traité',
+              id,
+              tx,
+            )
+        }
+        return result
       })
       res.json(output || { ok: true })
     } catch (e) {
+      if (action)
+        await support.record(req.user.id, action, cat, 'erreur').catch(() => {})
       if (e.name === 'SequelizeUniqueConstraintError')
         return res
           .status(409)
@@ -164,6 +212,9 @@ router.use(async (req, res, next) => {
     return res.sendStatus(503)
   }
 })
+support.mount(router, staff, protect)
+if (!process.env.NODE_TEST_CONTEXT)
+  setInterval(() => support.cleanup().catch(() => {}), 3600000).unref()
 const visible = [
   'id',
   'category',
@@ -199,6 +250,7 @@ router.get(
     return {
       ...(preview ? { preview: true } : {}),
       phase,
+      version: support.version,
       canVote: canVote(phase),
       settings: publicSettings,
       types,
@@ -261,6 +313,15 @@ router.get(
           : []),
       ],
     })
+    const ranks = admin(u)
+      ? (
+          await Promise.all(
+            Object.keys(types).map((c) =>
+              support.ranking(Entry, totals, c, tx),
+            ),
+          )
+        ).flat()
+      : []
     const rows = await Promise.all(
       entries.map(async (e) => {
         const members = await Member.findAll({
@@ -270,6 +331,21 @@ router.get(
         })
         return {
           ...e.toJSON(),
+          review:
+            admin(u) || !e.paidAt
+              ? await Review.findByPk(e.id, {
+                  ...tx,
+                  attributes: ['status', 'reason'],
+                })
+              : undefined,
+          rankInfo: ranks.find((x) => x.id === e.id),
+          accepted: admin(u)
+            ? await support.Accept.findAll({
+                ...tx,
+                where: { subject: e.id },
+                attributes: ['userId', 'version', 'createdAt'],
+              })
+            : undefined,
           winnerContact:
             admin(u) && e.place
               ? (await User.findByPk(e.owner, { ...tx, attributes: ['email'] }))
@@ -295,17 +371,23 @@ router.get(
       include: [{ model: Entry, attributes: ['category', 'alias'] }],
     })
     return {
-      boosts: boosts.map((v) => ({
-        id: v.id,
-        entryId: v.entryId,
-        reference: v.reference,
-        category: v.ContestEntry.category,
-        alias: v.ContestEntry.alias,
-        amount: 100 * v.packs,
-        credits: 4 * v.packs,
-        paidAt: v.paidAt,
-        mine: v.userId === u.id,
-      })),
+      boosts: await Promise.all(
+        boosts.map(async (v) => ({
+          review: await Review.findByPk(v.id, {
+            ...tx,
+            attributes: ['status', 'reason'],
+          }),
+          id: v.id,
+          entryId: v.entryId,
+          reference: v.reference,
+          category: v.ContestEntry.category,
+          alias: v.ContestEntry.alias,
+          amount: 100 * v.packs,
+          credits: 4 * v.packs,
+          paidAt: v.paidAt,
+          mine: v.userId === u.id,
+        })),
+      ),
       rows,
       settings: admin(u) ? s : undefined,
       contact:
@@ -383,6 +465,15 @@ router.post(
       tx,
     )
     await Member.create({ entryId: e.id, category, userId: u.id }, tx)
+    await support.accept(
+      u,
+      e.id,
+      groupMode ? 'groupe' : 'solo',
+      b,
+      category,
+      tx,
+    )
+    return { id: e.id }
   }),
 )
 router.post(
@@ -399,6 +490,8 @@ router.post(
       { entryId: e.id, category: e.category, userId: u.id },
       tx,
     )
+    await support.accept(u, e.id, 'membre', b, e.category, tx)
+    return { id: e.id }
   }),
 )
 async function entry(id, tx) {
@@ -460,7 +553,7 @@ router.post(
       'Une demande est déjà en attente.',
       409,
     )
-    await Boost.create(
+    const order = await Boost.create(
       {
         entryId: id,
         userId: u.id,
@@ -469,8 +562,55 @@ router.post(
       },
       tx,
     )
+    await support.accept(u, order.id, 'boost', b, e.category, tx)
+    return { id: order.id }
   }),
 )
+for (const op of ['reject', 'retry']) {
+  router.post(
+    '/:id/' + op,
+    ...(op === 'reject' ? [staff] : []),
+    handle(async ({ id, u, b, tx, phase }) => {
+      open(phase)
+      const boost = await Boost.findByPk(id, tx)
+      const e = await entry(boost?.entryId || id, tx)
+      const owner = boost?.userId || e.owner
+      check(!(boost || e).paidAt, 'Déjà réglé.', 409)
+      const old = await Review.findByPk(id, tx)
+      if (op === 'reject') {
+        check(
+          owner !== u.id &&
+            !(await member(e, u, tx)) &&
+            old?.status !== 'rejeté',
+          'Action interdite.',
+          403,
+        )
+        check(
+          [
+            'Montant incorrect',
+            'Transaction introuvable',
+            'Référence déjà utilisée',
+            'Justificatif illisible',
+          ].includes(b.reason),
+        )
+      } else
+        check(
+          owner === u.id && old?.status === 'rejeté',
+          'Action interdite.',
+          403,
+        )
+      await Review.upsert(
+        {
+          subject: id,
+          status: op === 'reject' ? 'rejeté' : 'réexamen',
+          reason: op === 'reject' ? b.reason : null,
+          actor: u.id,
+        },
+        tx,
+      )
+    }),
+  )
+}
 router.post(
   '/:id/confirm-boost',
   staff,
@@ -488,6 +628,8 @@ router.post(
       'Validation interdite.',
       403,
     )
+    await payable(id, tx)
+    await support.verify(id, [boost.userId], tx)
     await verifyPayment(b, 100 * boost.packs, tx)
     if (!preview) open(livePhase())
     await boost.update(
@@ -509,6 +651,8 @@ router.post(
     const e = await entry(id, tx)
     check(!(await member(e, u, tx)), 'Validation personnelle interdite.', 403)
     check(e.state === 'pending')
+    await payable(id, tx)
+    await signed(e, tx)
     await verifyPayment(b, e.amount, tx)
     if (e.category === 'Quiz')
       await Attempt.create({ entryId: id, items: quiz.draw() }, tx)
@@ -568,6 +712,7 @@ router.post(
       'Dépôt interdit ou déjà effectué.',
       403,
     )
+    await signed(e, tx)
     if (e.category === 'Quiz') {
       const a = b.answers
       const { items } = await Attempt.findByPk(id, tx)
@@ -679,6 +824,32 @@ router.post(
       403,
     )
     const n = b.place
+    const rank = (await support.ranking(Entry, totals, e.category, tx)).find(
+      (r) => r.id === id,
+    )
+    check(
+      n >= rank.start && n <= rank.end,
+      'Rang incompatible avec les résultats.',
+      409,
+    )
+    if (rank.start !== rank.end) {
+      check(
+        b.reviewed === true &&
+          typeof b.decision === 'string' &&
+          b.decision.trim().length >= 20 &&
+          b.decision.length <= 250,
+        'Documente le départage avant de valider.',
+      )
+      await Review.upsert(
+        {
+          subject: id,
+          status: 'départage',
+          actor: u.id,
+          reason: b.decision.trim(),
+        },
+        tx,
+      )
+    }
     check(
       Number.isSafeInteger(n) &&
         n > 0 &&
@@ -703,7 +874,15 @@ router.post(
   }),
 )
 router.install = async () => {
-  for (const model of [config, Entry, Member, Vote, Attempt, Boost])
+  for (const model of [
+    config,
+    Entry,
+    Member,
+    Vote,
+    Attempt,
+    Boost,
+    ...support.models,
+  ])
     await model.sync()
   await config.findOrCreate({ where: { id: 1 }, defaults: { data: defaults } })
 }

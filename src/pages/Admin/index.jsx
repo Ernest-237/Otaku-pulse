@@ -246,7 +246,7 @@ export default function Admin() {
           {section==='events'     && <EditorialSection events toast={toast} />}
           {section==='blog'       && <EditorialSection toast={toast} />}
           {section==='hero'       && <HeroSection       toast={toast} />}
-          {section==='fandom'     && <FandomSection     toast={toast} />}
+          {section==='fandom'     && <><a className="block p-4 font-bold text-white bg-green-800 rounded-xl" href="/fandom?tab=concours&vue=gestion">Concours · Statistiques, dossiers et paiements ↗</a><FandomSection toast={toast} /></>}
           {section==='anime'      && <AnimeSection      toast={toast} />}
           {section==='soundtracks' && <SoundtracksSection toast={toast} />}
           {section==='contacts'   && <ContactsSection   toast={toast} />}
