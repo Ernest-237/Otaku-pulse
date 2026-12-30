@@ -1,3 +1,4 @@
+import { PaymentAlerts, usePaymentAlerts } from '../PaymentAlerts'
 import OtakuMark from '../../components/ui/OtakuMark'
 import EditorialSection from './sections/EditorialSection'
 import MediaImage from '../../components/ui/MediaImage'
@@ -34,7 +35,7 @@ import {
   LayoutDashboard, ShoppingCart, FileText, Package, Store, CalendarDays,
   Newspaper, Image as ImageIcon, Gamepad2, Tv, Inbox, Users, CreditCard,
   BookOpen, PenLine, Gem, MessageSquare, Coins, Menu, X, Globe, LogOut,
-  Crown, Settings, Zap,
+  Crown, Settings, Zap, Trophy,
 } from 'lucide-react'
 
 const ALL_CATS = ['posters','stickers','accessoires','kits','manga','livre','dessin','nutrition','echange','jeux']
@@ -63,6 +64,7 @@ const NAV = [
       { id: 'events',     icon: CalendarDays,    label: 'Événements'    },
       { id: 'contacts',   icon: Inbox,           label: 'Réservations'  },
       { id: 'fandom',     icon: Gamepad2,        label: 'Fandom'        },
+      { id: 'concours',   icon: Trophy,         label: 'Concours'      },
       { id: 'anime',      icon: Tv,              label: 'Planning Anime'},
       { id: 'soundtracks', icon: Tv,             label: 'Soundtracks'   },
       { id: 'users',      icon: Users,           label: 'Membres'       },
@@ -90,6 +92,18 @@ const NAV = [
 
 const FLAT = NAV.flatMap(g => g.items)
 
+const paymentsUrl = '/fandom?tab=concours&vue=gestion&suivi=paiements'
+
+function ContestBadge({ count }) {
+  const label = count == null ? 'Nombre de paiements indisponible'
+    : count + (count === 1 ? ' paiement en attente' : ' paiements en attente')
+  return <span className={styles.contestBadge} data-pending={count > 0}
+    title={label} aria-live="polite">
+    <span aria-hidden="true">{count ?? '–'}</span>
+    <span className="sr-only">{label}</span>
+  </span>
+}
+
 export default function Admin() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
@@ -100,12 +114,20 @@ export default function Admin() {
   const setSection = id => setParams({ section: id })
   const [navSearch, setNavSearch] = useState('')
   const [navOpen, setNavOpen] = useState(false)
+  const alerts = usePaymentAlerts(user)
 
   useEffect(() => { document.title = 'Admin — Otaku Pulse' }, [])
 
   // Sur mobile la navigation est un tiroir : il doit se refermer dès qu'on a
   // choisi un écran, sinon il masque le contenu qu'on vient de demander.
-  const go = (id) => { setSection(id); setNavOpen(false) }
+  const go = (id) => {
+    if (id === 'concours') return navigate(paymentsUrl)
+    setSection(id)
+    setNavOpen(false)
+  }
+  useEffect(() => {
+    if (section === 'concours') navigate(paymentsUrl, {replace:true})
+  }, [section, navigate])
 
   const handleLogout = async () => { await logout(); navigate('/') }
   const current = FLAT.find(s => s.id === section)
@@ -179,6 +201,7 @@ export default function Admin() {
                   >
                     <Icon size={16} className="shrink-0" />
                     <span className="truncate">{item.label}</span>
+                    {item.id === 'concours' && <ContestBadge count={alerts.count} />}
                   </button>
                 )
               })}
@@ -224,6 +247,7 @@ export default function Admin() {
           </h1>
 
           <div className="ml-auto flex items-center gap-3">
+            <PaymentAlerts alerts={alerts} />
             <span className="hidden text-xs text-fg-faint sm:inline">
               {new Date().toLocaleDateString('fr-FR', { dateStyle: 'medium' })}
             </span>

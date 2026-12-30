@@ -62,7 +62,7 @@ export function Rules({ settings: s, version }) {
       <p>
         Toutes les régions du Cameroun. Du 10 janvier 2027 à 00 h au 30 janvier
         à 23 h 59 inclus, heure du Cameroun. Dès le 31 à minuit, inscriptions,
-        dépôts, votes et crédits de boosts sont fermés. Un compte OtakuPulse par
+        dépôts, votes et soutiens payants sont fermés. Un compte OtakuPulse par
         personne et une seule inscription par discipline, en solo ou en équipe.
         Chaque membre doit accepter personnellement ce règlement. Rejoins ton
         équipe par code avant validation du paiement.
@@ -94,7 +94,7 @@ export function Rules({ settings: s, version }) {
       <h3>4. Votes et départage</h3>
       <p>
         Un vote gratuit par compte et par discipline créative, hors de sa propre
-        équipe. Boost facultatif de 4 votes par tranche de 100 F CFA, de 1 à 100
+        équipe. Soutien facultatif de 4 votes par tranche de 100 F CFA, de 1 à 100
         lots par demande. Votes payants et gratuits sont distingués. Les faux
         comptes, robots, doubles paiements réutilisés et manipulations sont
         interdits. Signale une anomalie à l’équipe.
@@ -107,7 +107,7 @@ export function Rules({ settings: s, version }) {
         supplémentaire ni tirage au sort.
       </p>
       <p>
-        Quiz sans votes ni boosts. Un essai commun par inscription, dix
+        Quiz sans votes ni soutiens payants. Un essai commun par inscription, dix
         questions mélangées, un point par bonne réponse. Ne diffuse pas les
         questions. En cas d’égalité, l’organisateur réunit manuellement les ex
         æquo concernés pour une manche avec les mêmes questions pour tous. Si
@@ -116,7 +116,7 @@ export function Rules({ settings: s, version }) {
       </p>
       <h3>5. Lots par inscription et par discipline</h3>
       <p>
-        1er · {s.first}. 2e · {s.second}. 3e · {s.third}. Top 3 · forfait OWE
+        1er · {s.first}. 2e · {s.second}. 3e · {s.third}. Top 3 · forfait internet OWE
         illimité pour le mois en vigueur. Dès la 4e place · {s.extra}.
         OtakuPulse organise la remise en privé et livre les tee-shirts dans
         toutes les régions du Cameroun.
@@ -124,7 +124,7 @@ export function Rules({ settings: s, version }) {
       <p>
         <b>Partage proposé</b> · Somme répartie à parts égales entre membres
         confirmés, avec accord écrit sur tout reliquat avant remise. Un
-        tee-shirt et un forfait OWE par équipe gagnante, attribués d’un commun
+        tee-shirt et un forfait internet OWE par équipe gagnante, attribués d’un commun
         accord. Une annonce par inscription éligible. Aucun versement
         automatique.
       </p>
@@ -147,18 +147,19 @@ const actions = {
   join: 'Équipe rejointe',
   pay: 'Paiement',
   submit: 'Dépôt / quiz',
-  vote: 'Vote gratuit',
-  boost: 'Demande de boost',
-  'confirm-boost': 'Boost validé',
+  vote: 'Vote du public',
+  boost: 'Demande de soutien',
+  'boost-ouvert': 'Ouverture du soutien',
+  'confirm-boost': 'Soutien validé',
   reject: 'Rejet',
   retry: 'Réexamen',
   moderate: 'Modération',
   place: 'Attribution',
 }
-export function Metrics({ rev, focus }) {
+export function Metrics({ rev, focus, previewDay = '' }) {
   const [data, set] = useState(null),
-    [from, start] = useState(''),
-    [to, end] = useState(''),
+    [from, start] = useState(previewDay),
+    [to, end] = useState(previewDay),
     [cat, choose] = useState(''),
     [person, find] = useState(''),
     [status, select] = useState(''),
@@ -208,7 +209,7 @@ export function Metrics({ rev, focus }) {
     setTimeout(() => URL.revokeObjectURL(link.href), 1000)
   }
   const tally = rows.reduce((o, e) => {
-    const k = e.action + ' · ' + e.status
+    const k = (actions[e.action] || e.action) + ' · ' + e.status
     o[k] = (o[k] || 0) + 1
     return o
   }, {})
@@ -280,7 +281,7 @@ export function Metrics({ rev, focus }) {
             <option value="">{label}</option>
             {list.map((k) => (
               <option key={k} value={k}>
-                {actions[k] || k}
+                {label==='Format' && k==='boost' ? 'Soutien payant' : (actions[k] || k)}
               </option>
             ))}
           </select>
@@ -354,7 +355,7 @@ export function Metrics({ rev, focus }) {
               </time>
               <button onClick={() => find(r.person)}>{r.person}</button>
               <span>
-                {r.category} {r.format} · {actions[r.action] || r.action} ·{' '}
+                {r.category} {r.format==='boost'?'Soutien payant':r.format} · {actions[r.action] || r.action} ·{' '}
                 {r.status}
               </span>
               {r.subject && (

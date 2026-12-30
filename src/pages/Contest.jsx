@@ -1,3 +1,5 @@
+import { PaymentAlerts, usePaymentAlerts } from './PaymentAlerts'
+import { pending, pendingCount } from './contestPayments.mjs'
 import {proofLinks} from './contestProof.mjs'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useRef } from 'react'
@@ -182,7 +184,7 @@ const labels = {
   second: '2e prix',
   third: '3e prix',
   extra: 'Dès la 4e place',
-  bonus: 'OWE illimité • trois premiers',
+  bonus: 'forfait internet OWE illimité • trois premiers',
 }
 const localDate = (v) =>
   v ? new Date(Date.parse(v) + 3600000).toISOString().slice(0, 16) : ''
@@ -268,12 +270,17 @@ function Media({ row }) {
       src={src}
     />
   ) : (
-    <audio
-      onPlay={() => track('lecture', row.category)}
+    <div className="jamTrack">
+      <span><Mic2 size={20}/> Chant · Karaoké</span>
+      <audio aria-label={'Écouter ' + row.alias}
+      onPlay={(event) => {
+        document.querySelectorAll('.opJam audio, .opJam video').forEach(el => { if (el !== event.currentTarget) el.pause() })
+        track('lecture', row.category)
+      }}
       controls
-      preload="none"
+      preload="metadata"
       src={src}
-    />
+    /></div>
   )
 }
 function Contribution({ row, desk, post, error }) {
@@ -410,9 +417,9 @@ function Contribution({ row, desk, post, error }) {
 function VoteCount({ row }) {
   return (
     <div className="jamCount">
-      <b>{row.total} votes au total</b>
+      <b>{row.total} {row.total === 1 ? 'vote' : 'votes'} au total</b>
       <span>
-        {row.free} gratuits + {row.paid} payants
+        {row.free} par le public · {row.paid} via les soutiens payants
       </span>
     </div>
   )
@@ -422,7 +429,7 @@ function Boost({ row, post, version }) {
   return (
     <details>
       <summary onClick={() => track('boost-ouvert', row.category)}>
-        Booster les votes
+        Soutenir cette création
       </summary>
       <p>
         100 F CFA pour 4 votes payants. Le compteur augmente uniquement après
@@ -461,12 +468,12 @@ function Boost({ row, post, version }) {
     </details>
   )
 }
-function Orders({ desk, post, admin }) {
-  const orders = desk.boosts?.filter((b) => admin || b.mine)
+function Orders({ desk, post, admin, pendingOnly }) {
+  const orders = desk.boosts?.filter((b) => (admin || b.mine) && (!pendingOnly || pending(b)))
   if (!orders?.length) return null
   return (
     <>
-      <h3>Boosts</h3>
+      <h3>Soutiens payants</h3>
       <div className="jamGrid">
         {orders.map((b) => (
           <article key={b.id} id={'jam-' + b.id}>
@@ -738,6 +745,7 @@ export default function Contest() {
   }, [msg])
   const desk = privateDesk.account === user?.id ? privateDesk : {}
   const [rev, reload] = useState(0)
+  const alerts = usePaymentAlerts(tab === 'Gestion' ? user : null, reload)
   useEffect(() => {
     if (demo || !data?.settings) return
     const target = Date.parse(
@@ -797,7 +805,7 @@ export default function Contest() {
       el?.scrollIntoView({ block: 'start' })
     })
     return () => cancelAnimationFrame(frame)
-  }, [tab, cat, selected, !!data, user?.id, selected?data:null])
+  }, [tab, cat, selected, !!data, user?.id, query.get("suivi"), selected?desk.account:null, selected?data:null])
   async function post(path, body) {
     if (sending.current) return
     sending.current = true
@@ -830,6 +838,16 @@ export default function Contest() {
   }
   const [search, setSearch] = useState(''),
     [filter, stateFilter] = useState('')
+  const panels = {paiements:'Paiements', dossiers:'Participations', votes:'Votes et scores', stats:'Statistiques', options:'Réglages'}
+  const panel = Object.hasOwn(panels,query.get('suivi')) ? query.get('suivi') : 'paiements'
+  const queueSize = pendingCount(desk)
+  const results = data?.gallery || []
+  const sum = key => results.reduce((total, r) => total + (r[key] || 0), 0)
+  const manage = (key,id='') => {
+    setSearch('')
+    stateFilter('')
+    navigate(contestUrl('gestion','',id)+'&suivi='+key)
+  }
   const dossiers = (desk.rows || []).filter(
     (r) =>
       (!filter || r.state === filter || r.review?.status === filter) &&
@@ -853,7 +871,7 @@ export default function Contest() {
   return (
     <>
       <main
-        className="opJam jamPage"
+        className={'opJam jamPage' + (tab==='Gestion' && desk.settings ? ' jamManaging' : '')}
         aria-busy={busy}
         onChangeCapture={(e) => {
           if (e.target.form && tab !== 'Gestion') dirty.current = true
@@ -868,7 +886,7 @@ export default function Contest() {
           <p>Chargement du concours…</p>
         ) : (
           <>
-            <section className="jamHero">
+            {tab !== "Gestion" && <section className="jamHero">
               <div>
                 <small>
                   <Star size={15} fill="currentColor" /> OTAKU
@@ -887,17 +905,17 @@ export default function Contest() {
                 </strong>
               </div>
               <Badge />
-            </section>
+            </section>}
             <div className="jamDemo">
               {demo
-                ? 'Aperçu local · 15 janvier 2027 · Aucun paiement réel'
+                ? 'Aperçu local · 10 janvier 2027 · Aucun paiement réel'
                 : data.phase === 'waiting'
                   ? 'Ouverture le 10 janvier à 00 h · Fin des votes le 30 janvier à 23 h 59, heure du Cameroun'
                   : open
                     ? 'Inscriptions et votes ouverts jusqu’au 30 janvier à 23 h 59, heure du Cameroun'
                     : 'Inscriptions et votes terminés'}
             </div>
-            <nav className="jamAccess" aria-label="Accès au concours">
+            {!query.has("vue") && <nav className="jamAccess" aria-label="Accès au concours">
               <Link
                 to={contestUrl('galerie', cat)}
                 onClick={() => track('consulter', cat)}
@@ -911,8 +929,9 @@ export default function Contest() {
                 Publier ma création ↗
               </Link>
               <Link to={contestUrl('reglement')}>Lire le règlement</Link>
-            </nav>
-            <div id="jamContent" className="jamCats">
+            </nav>}
+            <div id="jamContent" />
+            {["Participer","Galerie"].includes(tab) && <div className="jamCats">
               {cats.map(([name, Icon, short, format, color]) => (
                 <button
                   key={name}
@@ -926,21 +945,21 @@ export default function Contest() {
                   <small>{format}</small>
                 </button>
               ))}
-            </div>
-            <div className="jamTabs">
+            </div>}
+            {tab === 'Gestion' && desk.settings ? <Link className="jamReturn" to={contestUrl('galerie',cat)}>← Retour à la galerie</Link> : <div className="jamTabs">
               {tabs.map((t) => (
                 <button key={t} aria-pressed={tab === t} onClick={() => go(t)}>
-                  {t}
+                  {t === "Participer" ? "Participer / Publier" : t}
                 </button>
               ))}
-            </div>
+            </div>}
             {user ? (
               <div className="jamLogin">
-                <b>{user.pseudo}</b>
+                <b>{user.pseudo}{desk.settings ? ' · Administration' : ''}</b>
                 <button
                   onClick={async () => {
                     setDesk({})
-                    go('Participer')
+                    if (tab === "Gestion") go("Galerie")
                     error('')
                     await logout()
                   }}
@@ -982,7 +1001,7 @@ export default function Contest() {
             )}
             {!user && ['Mon espace', 'Gestion', 'Galerie'].includes(tab) && (
               <button onClick={loginHere}>
-                Connexion / Inscription ·{' '}
+                Se connecter ·{' '}
                 {tab === 'Galerie'
                   ? 'Voter ou soutenir'
                   : 'Accéder à mon espace'}
@@ -996,7 +1015,7 @@ export default function Contest() {
                 </h2>
                 <ol>
                   <li>
-                    Connecte-toi ou crée ton compte, choisis ta discipline et
+                    Choisis ta discipline et
                     accepte le règlement.
                   </li>
                   <li>
@@ -1014,7 +1033,7 @@ export default function Contest() {
                 </ol>
                 {!user ? (
                   <button onClick={loginHere}>
-                    Connexion / Créer mon compte
+                    Se connecter ou créer un compte
                   </button>
                 ) : (
                   <button
@@ -1059,7 +1078,7 @@ export default function Contest() {
                       : 'Après validation manuelle du paiement, ton espace s’ouvre pour le dépôt.'}{' '}
                     {cat === 'Quiz'
                       ? '10 questions, 5 thèmes, 1 essai par participation. Le classement automatique est dans la galerie.'
-                      : 'Publication directe après contrôle du fichier. Un vote gratuit par compte et par discipline. Boost facultatif de 4 votes pour 100 F CFA après validation.'}
+                      : 'Publication directe après contrôle du fichier. Un vote gratuit par compte et par discipline. Soutien facultatif de 4 votes pour 100 F CFA après validation.'}
                   </p>
                   {!open ? (
                     <b>
@@ -1067,15 +1086,7 @@ export default function Contest() {
                         ? 'Rendez-vous le 10 janvier 2027 pour participer.'
                         : 'Inscriptions fermées'}
                     </b>
-                  ) : !user ? (
-                    <button
-                      onClick={() =>
-                        window.dispatchEvent(new CustomEvent('op:login'))
-                      }
-                    >
-                      Me connecter pour participer
-                    </button>
-                  ) : members.some((m) => m.category === cat) ? (
+                  ) : !user ? null : members.some((m) => m.category === cat) ? (
                     <button onClick={() => go('Mon espace')}>
                       Voir mon inscription
                     </button>
@@ -1141,7 +1152,7 @@ export default function Contest() {
                     </div>
                   ))}
                   <p>
-                    <b>Top 3 · OWE illimité</b>
+                    <b>Top 3 · forfait internet OWE illimité</b>
                     <br />
                     {s.bonus} uniquement, sans période glissante.
                   </p>
@@ -1169,8 +1180,7 @@ export default function Contest() {
                 <h2>Classement du quiz</h2>
                 <p>
                   Une bonne réponse vaut un point. À score égal, le rang est
-                  partagé en attendant le règlement définitif. Aucun vote ni
-                  boost.
+                  partagé en attendant le règlement définitif. Le score dépend uniquement des réponses.
                 </p>
                 {!entries.length && <p>Aucun score publié.</p>}
                 {entries
@@ -1186,7 +1196,7 @@ export default function Contest() {
             )}
             {tab === 'Galerie' && cat !== 'Quiz' && (
               <>
-                <h2>Galerie · {cat}</h2>
+                <h2>{cat==='Chant'?'Chant & karaoké':'Galerie · '+cat}</h2>
                 <p>
                   Un vote par compte et par discipline. Tu ne peux pas voter
                   pour ta propre participation.
@@ -1229,10 +1239,10 @@ export default function Contest() {
                       >
                         <Heart size={16} />{' '}
                         {desk.voted?.includes(cat)
-                          ? 'Vote enregistré'
+                          ? 'Vote déjà utilisé dans cette discipline'
                           : cat === 'Cosplay'
                             ? 'J’aime'
-                            : 'Voter gratuitement'}
+                            : 'Voter'}
                       </button>
                       {user && data.canVote && !r.place && (
                         <Boost row={r} post={post} version={data.version} />
@@ -1297,16 +1307,37 @@ export default function Contest() {
             )}
             {tab === 'Gestion' && desk.settings && (
               <>
-                <Metrics
+                <section className="jamDashboard">
+                  <PaymentAlerts alerts={alerts} />
+                  <small>FANDOM　/　ADMINISTRATION</small>
+                  <h2>Suivi du concours</h2>
+                  <div className="jamTotals">
+                    {[[queueSize,'À vérifier','paiements'],[desk.rows.length,'Inscriptions','dossiers'],[results.length,'En galerie','votes'],[sum('total'),'Votes validés','votes']].map(([n,label,key])=>
+                      <button key={label} onClick={()=>manage(key)}><b>{n}</b>{label}</button>)}
+                  </div>
+                  <nav aria-label="Gestion du concours" className="jamControls">
+                    {Object.entries(panels).map(([key,label])=><button key={key} aria-pressed={key===panel} onClick={()=>manage(key)}>{label}</button>)}
+                  </nav>
+                </section>
+                {panel==='paiements' && <><h2>Paiements à vérifier</h2><p>{demo ? 'Simulation locale · Saisis une référence fictive unique et le montant affiché. Aucun transfert réel.' : 'Vérifie le montant et la référence de la transaction reçue avant de valider.'}</p>
+                {!queueSize && <p>Tout est à jour.</p>}</>}
+                {panel==='votes' && <>
+                  <h2>Votes et scores</h2><p>{sum('free')} votes du public · {sum('paid')} votes issus des soutiens payants validés</p>
+                  <div className="jamGrid">{cats.map(([name,Icon])=><article key={name}>
+                    <h3><Icon size={18}/> {name}</h3>
+                    {!results.some(r=>r.category===name) && <p>Aucun résultat publié.</p>}
+                    {results.filter(r=>r.category===name).sort((a,b)=>name==='Quiz'?a.rank-b.rank:b.total-a.total||b.free-a.free).map(r=>
+                      <button key={r.id} className="jamScore" onClick={()=>manage('dossiers',r.id)}>
+                        <span>{r.alias}{name!=='Quiz' && <small>{r.free} public · {r.paid} payants</small>}</span>
+                        <b>{name==='Quiz'?r.score+'/10':r.total}</b>
+                      </button>)}
+                  </article>)}</div></>}
+                {panel==='stats' && <Metrics previewDay={demo ? '2027-01-10' : ''}
                   rev={rev}
-                  focus={(id) =>
-                    document
-                      .getElementById('jam-' + id)
-                      ?.scrollIntoView({ block: 'center' })
-                  }
-                />
-                <Settings settings={desk.settings} post={post} />
-                <article>
+                  focus={(id) => manage('dossiers',id)}
+                />}
+                {panel==='options' && <Settings settings={desk.settings} post={post} />}
+                {panel==='dossiers' && <article>
                   <h3>Dossiers · {dossiers.length}</h3>
                   <div className="jamGrid">
                     <input
@@ -1339,20 +1370,19 @@ export default function Contest() {
                   }{' '}
                   participations à départager. L’attribution définitive se fait
                   après clôture.
-                </article>
+                </article>}
               </>
             )}
-            {['Gestion', 'Mon espace'].includes(tab) && (
+            {(tab==='Mon espace' || (tab==='Gestion' && desk.settings && ['paiements','dossiers'].includes(panel))) && (
               <>
-                <h2>
-                  {tab} · {user?.pseudo}
-                </h2>
-                <Orders desk={desk} post={post} admin={tab === 'Gestion'} />
-                {!members.length && tab === 'Mon espace' && (
+                {tab==='Mon espace' && user && <h2>Mon espace · {user.pseudo}</h2>}
+                <div className={panel==='paiements' && tab==='Gestion' ? 'jamQueue' : undefined}>
+                <Orders pendingOnly={tab==='Gestion' && panel==='paiements'} desk={desk} post={post} admin={tab === 'Gestion'} />
+                {user && !members.length && tab === 'Mon espace' && (
                   <p>Aucune inscription pour le moment.</p>
                 )}
                 <div className="jamGrid">
-                  {(tab === 'Gestion' ? dossiers : members).map((r) => (
+                  {(tab === 'Gestion' ? (panel==='paiements' ? desk.rows.filter(pending) : dossiers) : members).map((r) => (
                     <article key={r.id} id={'jam-' + r.id}>
                       {tab === 'Gestion' && (
                         <details>
@@ -1374,7 +1404,7 @@ export default function Contest() {
                       )}
                       {r.state === 'approved' && (
                         <Link to={contestUrl('galerie', r.category, r.id)}>
-                          Voir ma publication ↗
+                          {r.mine ? 'Voir ma publication' : 'Voir la publication'} ↗
                         </Link>
                       )}
                       <small>
@@ -1397,7 +1427,7 @@ export default function Contest() {
                       {r.place && (
                         <p>
                           #{r.place} · {r.award.prize}
-                          {r.award.owe ? ' · OWE illimité, ' + r.award.owe : ''}
+                          {r.award.owe ? ' · forfait internet OWE illimité, ' + r.award.owe : ''}
                         </p>
                       )}
                       {tab === 'Gestion' && r.winnerContact && (
@@ -1436,6 +1466,7 @@ export default function Contest() {
                       {tab === 'Gestion' && <Manage row={r} post={post} />}
                     </article>
                   ))}
+                </div>
                 </div>
               </>
             )}

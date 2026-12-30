@@ -6,7 +6,7 @@ import MediaImage from '../../components/ui/MediaImage'
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  Trophy, Heart, Camera, Brain, Gamepad2, Crown, Medal,
+  Mic2, Trophy, Heart, Camera, Brain, Gamepad2, Crown, Medal,
   Upload, X, Loader2, Sparkles, Award, ChevronRight, Star,
 } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
@@ -42,7 +42,7 @@ export default function FandomPage() {
   const [params, setParams] = useSearchParams()
   const tab = ['concours', 'cosplay', 'quiz', 'ranking'].includes(params.get('tab')) ? params.get('tab') : 'quiz'
   const setTab = value => setParams({ tab: value })
-  useEffect(() => { if (tab === 'concours') window.scrollTo(0, 0) }, [tab])
+  useEffect(() => { if (tab !== 'concours' || !params.has('vue')) window.scrollTo(0, 0) }, [tab])
   const [config, setConfig] = useState(null)
   const [activities, setActivities] = useState([])
 
@@ -66,6 +66,27 @@ export default function FandomPage() {
   return (
     <div className={styles.page}>
       <Navbar />
+      <nav className={styles.tabsBar} aria-label="Navigation Fandom">
+        <div className="container">
+          <div className={styles.tabsInner}>
+            {[
+              ['concours','Concours',Sparkles],
+              ['cosplay','Cosplay',Camera],
+              ['chant','Karaoké',Mic2],
+              ['quiz','Quiz',Brain],
+              ['ranking','Classements',Trophy],
+            ].map(([key,label,Icon])=>{
+              const karaoke=params.get('vue')==='galerie' && params.get('categorie')==='Chant'
+              const active=(tab==='concours' && karaoke?'chant':tab)===key
+              return <Link key={key} aria-current={active?'page':undefined}
+                className={[styles.tabBtn,active?styles.tabActive:''].join(' ')}
+                to={key==='chant'?'/fandom?tab=concours&vue=galerie&categorie=Chant':'/fandom?tab='+key}>
+                <Icon size={18}/>{label}
+              </Link>
+            })}
+          </div>
+        </div>
+      </nav>
 
       {tab !== 'concours' && <>
       <section className={styles.hero}>
@@ -75,14 +96,26 @@ export default function FandomPage() {
           <h1 className={styles.heroTitle}>{title || 'FANDOM ARENA'}</h1>
           <p className={styles.heroSub}>
             Montre ton cosplay, teste tes connaissances otaku, grimpe au classement.
-            {!isLoggedIn && ' Connecte-toi pour participer !'}
+
           </p>
-          <div className={styles.heroCarousel}>
-            <AnimeCarousel variant="dark" label={lang === 'fr' ? "ANIMÉS À L'AFFICHE" : 'FEATURED ANIME'} />
+          <div className={styles.quick}>
+            <Link to="/fandom?tab=concours&vue=galerie&categorie=Cosplay">Galerie du concours</Link>
+            <Link to="/fandom?tab=concours&vue=publier">Participer</Link>
+            <Link to="/fandom?tab=concours&vue=podiums">Podiums</Link>
+            {user && <Link to="/fandom?tab=concours&vue=espace">Mon espace</Link>}
+            {['admin','superadmin'].includes(user?.role) && <Link to="/fandom?tab=concours&vue=gestion">Gestion</Link>}
           </div>
         </div>
       </section>
 
+      </>}
+      <div className="container">
+        {tab === 'concours' && <Contest />}
+        {tab === 'cosplay' && <CosplayTab isLoggedIn={isLoggedIn} user={user} toast={toast} />}
+        {tab === 'quiz' && <QuizExperience isLoggedIn={isLoggedIn} toast={toast} />}
+        {tab === 'ranking' && <RankingTab />}
+      </div>
+      {tab !== 'concours' && <>
       {/* ACTIVITÉS (gérées depuis l'admin) */}
       {activities.length > 0 && (
         <div className="container">
@@ -111,29 +144,7 @@ export default function FandomPage() {
       )}
 
       </>}
-      {/* TABS */}
-      <div className={styles.tabsBar}>
-        <div className="container">
-          <div className={styles.tabsInner}>
-            {<button className={styles.tabBtn + (tab === 'concours' ? ' ' + styles.tabActive : '')}
-              onClick={() => setTab('concours')}><Sparkles size={16} /> Concours</button>}
-            <button className={`${styles.tabBtn} ${tab === 'cosplay' ? styles.tabActive : ''}`}
-              onClick={() => setTab('cosplay')}><Camera size={16} /> Cosplay</button>
-            <button className={`${styles.tabBtn} ${tab === 'quiz' ? styles.tabActive : ''}`}
-              onClick={() => setTab('quiz')}><Brain size={16} /> Quizz</button>
-            <button className={`${styles.tabBtn} ${tab === 'ranking' ? styles.tabActive : ''}`}
-              onClick={() => setTab('ranking')}><Trophy size={16} /> Classements</button>
-          </div>
-        </div>
-      </div>
-
-      <div className="container">
-        {tab === 'concours' && <Contest />}
-        {tab === 'cosplay' && <CosplayTab isLoggedIn={isLoggedIn} user={user} toast={toast} />}
-        {tab === 'quiz'    && <QuizExperience isLoggedIn={isLoggedIn} toast={toast} />}
-        {tab === 'ranking' && <RankingTab />}
-      </div>
-
+      {tab !== 'concours' && <div className={styles.heroCarousel}><AnimeCarousel variant="dark" label={lang === 'fr' ? "ANIMÉS À L'AFFICHE" : 'FEATURED ANIME'} /></div>}
       <Footer />
     </div>
   )
@@ -167,7 +178,8 @@ function CosplayTab({ isLoggedIn, user, toast }) {
   return (
     <div className={styles.tabContent}>
       <div className={styles.tabHead}>
-        <h2 className={styles.tabTitle}>🎭 Concours Cosplay</h2>
+        <h2 className={styles.tabTitle}>Cosplay communautaire</h2>
+        {!isLoggedIn && <button className={styles.ctaBtn} onClick={()=>window.dispatchEvent(new CustomEvent("op:login"))}>Se connecter pour participer</button>}
         {isLoggedIn && (
           <button className={styles.ctaBtn} onClick={() => setModalOpen(true)}>
             <Upload size={15} /> Soumettre mon cosplay
@@ -175,6 +187,7 @@ function CosplayTab({ isLoggedIn, user, toast }) {
         )}
       </div>
 
+      <p className={styles.discover}>Pour les votes du concours de janvier, ouvre la <Link to="/fandom?tab=concours&vue=galerie&categorie=Cosplay">galerie Cosplay ↗</Link></p>
       {loading ? (
         <div className={styles.loader}><Loader2 className={styles.spin} size={28} /></div>
       ) : entries.length === 0 ? (
@@ -307,6 +320,8 @@ function RankingTab() {
 
   return (
     <div className={styles.tabContent}>
+      <h2 className={styles.tabTitle}>Classements de la communauté</h2>
+      <p className={styles.discover}>Concours de janvier · <Link to="/fandom?tab=concours&vue=galerie&categorie=Quiz">Scores du quiz ↗</Link>　<Link to="/fandom?tab=concours&vue=podiums">Podiums ↗</Link></p>
       <div className={styles.rankGrid}>
         {/* Cosplay ranking */}
         <div className={styles.rankCol}>
@@ -330,7 +345,7 @@ function RankingTab() {
 
         {/* Quiz ranking */}
         <div className={styles.rankCol}>
-          <h3 className={styles.rankTitle}><Brain size={18} /> Top Quizz</h3>
+          <h3 className={styles.rankTitle}><Brain size={18} /> Top Quiz</h3>
           {quiz.length === 0 ? <p className={styles.rankEmpty}>Aucun score encore</p> : (
             <div className={styles.rankList}>
               {quiz.map((q, i) => (

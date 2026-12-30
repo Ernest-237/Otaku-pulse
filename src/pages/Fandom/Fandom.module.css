@@ -186,3 +186,31 @@
 }
 
 @media(max-width:560px){.tabsInner:has(>button:nth-child(4)) .tabBtn{padding:12px 6px;flex:1;justify-content:center;font-size:12px;gap:3px}.tabsInner:has(>button:nth-child(4)) .tabBtn svg{display:none}}
+
+.page .tabsBar { margin:0; box-shadow:0 5px 18px #17392b08 }
+.tabsInner { justify-content:center; gap:clamp(8px,2vw,32px) }
+.tabsInner a.tabBtn { text-decoration:none; color:#46645a; min-height:48px; padding:16px 12px }
+.tabsInner a.tabActive { color:#104739; border-color:#e18b49; background:#fff7df }
+.quick { display:flex; justify-content:center; gap:12px; flex-wrap:wrap; margin:24px auto 0; position:relative }
+.quick a { color:#fff8df; font-weight:700; text-decoration:none; border:1px solid #ffffff55; padding:11px 18px; border-radius:24px }
+.quick a:hover {background:#fff3cd;color:#163c32}
+.tabContent { padding:clamp(24px,4vw,52px) 0; max-width:1120px; margin:auto }
+.discover { margin:16px 0 30px; line-height:1.8; color:#35544a }
+.discover a { color:#18533e; font-weight:700; text-decoration:underline }
+.heroCarousel { background:#142e25; padding:28px 5%; margin:24px 0 0 }
+.cosplayImg img { object-fit:contain }
+.cosplayGrid {gap:26px}
+.rankItem {padding:16px 8px; border-bottom:1px solid #e1ebe5}
+.rankCol,.rankInfo,.quizModes button,.quizCard { min-width:0; overflow-wrap:anywhere }
+.quizIntro,.quizResult,.quizCard { max-width:680px; margin:0 auto; padding:clamp(22px,4vw,46px) }
+.quizOption { height:auto; white-space:normal; line-height:1.55; min-height:58px }
+@media(max-width:760px){
+ .page .tabsInner { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:0; overflow:visible }
+ .page .tabsInner:has(>a) a.tabBtn {flex-direction:column; justify-content:flex-start; padding:11px 0; gap:6px; font-size:clamp(10px,2.55vw,13px)}
+ .page .tabsInner a.tabBtn svg {display:block}
+ .quick {gap:9px}
+ .quick a {padding:10px 12px;font-size:13px}
+ .quizNavigation {flex-wrap:wrap}
+ .quizModes button {padding:14px 10px}
+}
+@media(max-width:430px){.page .tabsInner{grid-template-columns:1.05fr 1fr 1fr .7fr 1.45fr}}

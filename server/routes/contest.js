@@ -183,6 +183,11 @@ function handle(fn) {
         }
         return result
       })
+      // The transaction is committed before waiting administrators are notified.
+      if (['enter','boost','pay','confirm-boost','reject','retry'].includes(action)) {
+        paymentRevision = code()
+        for (const wake of waitingAdmins) wake()
+      }
       res.json(output || { ok: true })
     } catch (e) {
       if (action)
@@ -292,6 +297,38 @@ router.get(
   },
 )
 router.use(protect)
+let paymentRevision = code()
+const waitingAdmins = new Set()
+router.get('/pending-payments', staff, async (req, res, next) => {
+  try {
+    // Wait outside any transaction. The timeout also catches other Node workers.
+    if (req.query.since === paymentRevision) {
+      await new Promise(resolve => {
+        function wake() {
+          clearTimeout(timer)
+          waitingAdmins.delete(wake)
+          res.off('close', wake)
+          resolve()
+        }
+        const timer = setTimeout(wake, 10000)
+        waitingAdmins.add(wake)
+        res.once('close', wake)
+      })
+    }
+    if (res.destroyed) return
+    const revision = paymentRevision
+    const rows = await db.query(`
+      SELECT p.id, r.updatedAt AS reviewed
+      FROM (
+        SELECT id FROM ContestEntries WHERE paidAt IS NULL
+        UNION ALL SELECT id FROM ContestBoosts WHERE paidAt IS NULL
+      ) AS p
+      LEFT JOIN ContestReviews r ON r.subject = p.id
+      WHERE r.status IS NULL OR r.status <> 'rejeté'
+    `, { type: require('sequelize').QueryTypes.SELECT })
+    res.json({ revision, items: rows.map(r => r.id + ':' + (r.reviewed ? +new Date(r.reviewed) : 0)) })
+  } catch (err) { next(err) }
+})
 router.get(
   '/desk',
   handle(async ({ tx, u, s, phase }) => {

@@ -1,0 +1,25 @@
+
+button.paymentSound,.opJam button.paymentSound {
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  padding:8px 12px; min-height:38px; border-radius:20px; cursor:pointer;
+  background:#fff1cc; color:#714208; border:1px solid #e5bc6e;
+  font:700 12px/1.3 system-ui,sans-serif; white-space:nowrap
+}
+button.paymentSound[aria-pressed=true] {color:#16503c;background:#e1f4ea;border-color:#9fc8b9}
+.paymentOffline {font:600 12px system-ui;color:#a65212}
+.paymentNotice {
+  position:fixed; z-index:12000; right:16px; bottom:max(18px,env(safe-area-inset-bottom));
+  display:flex;align-items:flex-start;gap:14px;width:min(390px,calc(100vw - 32px));
+  box-sizing:border-box;background:#123f33;color:#fffaf0;border:1px solid #548575;
+  border-radius:20px;padding:19px;box-shadow:0 12px 36px #112b2540;
+  font:15px/1.5 system-ui,sans-serif
+}
+.paymentNotice > svg {color:#ffcf78;flex-shrink:0}
+.paymentNotice p {color:#e8efe9;margin:4px 0 12px}
+.paymentNotice a {color:#ffda90;text-decoration:underline;font-weight:700}
+.paymentNotice button {margin-left:auto;background:none;color:white;border:none;cursor:pointer;padding:5px}
+@media(prefers-reduced-motion:no-preference){
+ .paymentNotice {animation:paymentAppear .2s ease-out}
+ @keyframes paymentAppear {from {opacity:0;transform:translateY(12px)}}
+}
+@media(max-width:600px){.adm-root button.paymentSound span {display:none}.paymentOffline {max-width:65px}}

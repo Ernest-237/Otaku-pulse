@@ -16,10 +16,7 @@ export default function QuizExperience({ isLoggedIn, toast }) {
   const heading = useRef(null)
   const q = questions[answers.length]
   const start = async () => {
-    if (!isLoggedIn)
-      return toast.error(
-        'Connecte-toi depuis le menu pour participer et enregistrer ton score.'
-      )
+    if (!isLoggedIn) return window.dispatchEvent(new CustomEvent('op:login'))
     if (lock.current) return
     lock.current = true
     setBusy(true)
@@ -75,7 +72,7 @@ export default function QuizExperience({ isLoggedIn, toast }) {
     <div className={styles.tabContent}>
       {phase === 'idle' && (
         <div className={styles.quizIntro}>
-          <span className={styles.quizEyebrow}>LE DOJO DES CURIEUX</span>
+          <span className={styles.quizEyebrow}>QUIZ LIBRE · HORS CONCOURS</span>
           <div className={styles.quizIntroIcon}>
             <Brain size={38} />
           </div>
@@ -110,11 +107,11 @@ export default function QuizExperience({ isLoggedIn, toast }) {
             ) : (
               <ArrowRight size={17} />
             )}{' '}
-            Commencer le quiz
+            {isLoggedIn ? 'Commencer le quiz' : 'Se connecter pour jouer'}
           </button>
           {!isLoggedIn && (
             <p className={styles.quizWarn}>
-              Connecte-toi via le menu pour conserver ton score.
+              Ton score sera enregistré sur ton compte.
             </p>
           )}
         </div>

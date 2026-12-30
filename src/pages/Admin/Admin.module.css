@@ -440,3 +440,22 @@
    est écrite en Tailwind. On neutralise ses règles pour éviter qu'elles
    n'interfèrent si une section les référençait encore. */
 .sidebar { box-shadow: none; }
+
+.contestBadge {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  margin-left:auto;
+  min-width:24px;
+  min-height:21px;
+  padding:2px 7px;
+  border-radius:999px;
+  font:800 12px/1.25 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;
+  color:#305448;
+  background:#e1eee7;
+}
+.contestBadge[data-pending="true"] {
+  color:#482407;
+  background:#ffcb65;
+}
